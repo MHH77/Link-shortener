@@ -1,0 +1,10 @@
+{$SHORT_HOST} {
+    header Strict-Transport-Security "max-age=31536000"
+    header Referrer-Policy "no-referrer"
+    request_body {
+        max_size 16KB
+    }
+    reverse_proxy 127.0.0.1:7070 {
+        header_up X-Forwarded-For {http.request.remote.host}
+    }
+}
