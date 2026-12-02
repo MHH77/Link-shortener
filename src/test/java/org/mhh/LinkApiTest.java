@@ -18,6 +18,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class LinkApiTest {
     @Autowired MockMvc api;
     @Autowired UrlRepository links;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired org.mhh.service.LinkAnalytics analytics;
     private static final String ROOT = "/api/v1/urls";
     private static final String TOKEN = "X-Management-Token";
 
@@ -41,6 +43,26 @@ class LinkApiTest {
         api.perform(get(queue).header(header, "test-moderator")).andExpect(content().json("[]", true));
         api.perform(put(path).header(header, "test-moderator").param("disabled", "false")).andExpect(status().isNoContent());
         api.perform(get("/@review")).andExpect(status().isFound());
+    }
+
+    @Test void analyticsRequireOwnershipAndExpireOldBuckets() throws Exception {
+        String token = api.perform(post(ROOT).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"originalUrl\":\"https://example.org/stats\",\"alias\":\"stats\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader(TOKEN);
+        long id = links.findByShortCode("@stats").orElseThrow().getId();
+        jdbc.update("insert into daily_click values (?, DATE '2000-01-01', 10)", id);
+        api.perform(get("/@stats")).andExpect(status().isFound());
+        api.perform(head("/@stats")).andExpect(status().isFound());
+        String stats = ROOT + "/@stats/analytics";
+        api.perform(get(stats)).andExpect(status().isForbidden());
+        api.perform(get(stats).header(TOKEN, token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].clicks").value(1));
+        analytics.purge();
+        org.junit.jupiter.api.Assertions.assertEquals(1, jdbc.queryForObject(
+                "select count(*) from daily_click where link_id = ?", Integer.class, id));
+        api.perform(delete(ROOT + "/@stats").header(TOKEN, token)).andExpect(status().isNoContent());
+        org.junit.jupiter.api.Assertions.assertEquals(0, jdbc.queryForObject(
+                "select count(*) from daily_click where link_id = ?", Integer.class, id));
     }
 
     @Test void ownerUpdatesDestinationAndExpiry() throws Exception {
@@ -97,6 +119,9 @@ class LinkApiTest {
         api.perform(delete(ROOT + "/@guide").header(TOKEN, "wrong")).andExpect(status().isForbidden());
         api.perform(delete(ROOT + "/@guide").header(TOKEN, token)).andExpect(status().isNoContent());
         api.perform(get("/@guide")).andExpect(status().isNotFound());
+        api.perform(post(ROOT).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"originalUrl\":\"https://example.org/replacement\",\"alias\":\"guide\"}"))
+                .andExpect(status().isConflict());
     }
 
     @Test void rejectsInvalidInputsAndReportsExpiry() throws Exception {

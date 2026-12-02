@@ -30,6 +30,14 @@ public class UrlManagementController {
 
     private final UrlService urlService;
     private final UrlMapper urlMapper;
+    private final org.mhh.service.LinkAnalytics analytics;
+
+    @GetMapping("/{shortCode}/analytics")
+    public ResponseEntity<java.util.List<org.mhh.service.LinkAnalytics.DailyClicks>> analytics(
+            @PathVariable String shortCode, @RequestHeader(value = "X-Management-Token", required = false) String token) {
+        Url link = urlService.findOwnedLink(shortCode, token);
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(analytics.recent(link.getId()));
+    }
 
     @Value("${app.base-url}")
     private String baseUrl;

@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ClickTrackingIntegrationTest {
     @Autowired UrlRepository repository;
     @Autowired UrlService service;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Test
     void concurrentRedirectsEachAddOneClick() throws Exception {
@@ -48,6 +49,7 @@ class ClickTrackingIntegrationTest {
                 assertEquals(link.getOriginalUrl(), redirect.get(30, TimeUnit.SECONDS));
             }
             assertEquals(100, service.findByShortCode("active").getClickCount());
+            assertEquals(100L, jdbc.queryForObject("select sum(clicks) from daily_click where link_id = ?", Long.class, link.getId()));
         } finally {
             workers.shutdownNow();
         }

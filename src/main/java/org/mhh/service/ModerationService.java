@@ -16,6 +16,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ModerationService {
     private final UrlRepository links;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Transactional
     public void report(String code) {
@@ -36,6 +37,8 @@ public class ModerationService {
         Url link = locked(code);
         ModerationState next = disabled ? ModerationState.DISABLED : ModerationState.ACTIVE;
         if (link.getModerationState() != next) {
+            jdbc.update("insert into moderation_decision(link_id, previous_state, next_state) values (?, ?, ?)",
+                    link.getId(), link.getModerationState() == null ? "ACTIVE" : link.getModerationState().name(), next.name());
             link.setModerationState(next);
             log.info("event=link_reviewed linkId={} state={}", link.getId(), next);
         }
