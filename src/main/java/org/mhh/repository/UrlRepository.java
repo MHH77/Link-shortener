@@ -8,6 +8,11 @@ import org.springframework.data.jpa.repository.Query;
 import java.util.Optional;
 
 public interface UrlRepository extends JpaRepository<Url, Long> {
+    long countByModerationState(org.mhh.domain.ModerationState state);
+    @Modifying
+    @Query(value = "insert into reserved_alias(short_code) values (?1)", nativeQuery = true)
+    void reserveAlias(String code);
+
     @Modifying
     @Query("update Url link set link.clickCount = link.clickCount + 1 where link.id = ?1")
     int incrementClickCount(Long id);

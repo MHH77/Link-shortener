@@ -40,3 +40,13 @@ the `X-Moderator-Token` header, list pending codes using
 `PUT /api/v1/moderation/links/{code}?disabled=true`; use `false` to dismiss
 or restore. Disabled redirects return 410 without recording clicks. With no
 configured token, moderator operations are unavailable.
+
+Custom aliases remain reserved after deletion. Migration reserves existing aliases;
+aliases deleted before the upgrade cannot be recovered from the live database.
+
+Use `GET /api/v1/urls/{code}/analytics` with `X-Management-Token` to get daily
+GET redirect totals for the last 30 UTC calendar days, ordered oldest first.
+Only days with clicks appear, for example `[{"day":"2026-12-02","clicks":12}]`.
+Counts start at upgrade, include bots, and do not identify unique visitors.
+HEAD requests, expired redirects and disabled redirects do not count.
+Deleting the link removes its daily counts.

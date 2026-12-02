@@ -6,6 +6,7 @@ import org.mhh.dto.UpdateUrlRequest;
 
 
 public interface UrlService {
+    Url findOwnedLink(String shortCode, String token);
 
     record CreatedLink(Url url, String managementToken) {}
 

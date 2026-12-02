@@ -62,6 +62,7 @@ public class UrlServiceImpl implements UrlService {
         newUrl.setClickCount(0);
 
         try {
+            if (newUrl.getShortCode() != null) urlRepository.reserveAlias(newUrl.getShortCode());
             Url savedUrl = urlRepository.saveAndFlush(newUrl);
             if (savedUrl.getShortCode() == null) {
                 savedUrl.setShortCode(Base62Encoder.encode(savedUrl.getId() + idOffset));
@@ -110,7 +111,8 @@ public class UrlServiceImpl implements UrlService {
     @Override
     @Transactional
     public String getOriginalUrlAndTrackClick(String shortCode) {
-        Url url = activeLink(shortCode);
+        Url url = lockedLink(shortCode);
+        requireActive(url);
         clickTrackingService.trackClick(url.getId());
         return url.getOriginalUrl();
     }
@@ -118,12 +120,17 @@ public class UrlServiceImpl implements UrlService {
     @Override
     @Transactional(readOnly = true)
     public String previewDestination(String shortCode) {
-        return activeLink(shortCode).getOriginalUrl();
+        Url url = findByShortCode(shortCode);
+        requireActive(url);
+        return url.getOriginalUrl();
     }
 
-    private Url activeLink(String shortCode) {
-        Url url = findByShortCode(shortCode);
+    private Url lockedLink(String shortCode) {
+        return urlRepository.lockByShortCode(shortCode)
+                .orElseThrow(() -> new UrlNotFoundException("Short code not found: " + shortCode));
+    }
 
+    private void requireActive(Url url) {
         if (url.getModerationState() == org.mhh.domain.ModerationState.DISABLED) {
             throw new ResponseStatusException(HttpStatus.GONE, "Link disabled");
         }
@@ -132,13 +139,12 @@ public class UrlServiceImpl implements UrlService {
             throw new LinkExpiredException("This link has expired on " + url.getExpirationDate());
         }
 
-        return url;
     }
 
     @Override
     @Transactional
     public Url updateByShortCode(String shortCode, String token, UpdateUrlRequest request) {
-        Url url = findByShortCode(shortCode);
+        Url url = lockedLink(shortCode);
         requireOwner(url, token);
         String destination = request.getOriginalUrl();
         boolean changesExpiration = request.getExpirationDate() != null || request.isClearExpiration();
@@ -170,15 +176,24 @@ public class UrlServiceImpl implements UrlService {
     @Override
     @Transactional
     public void deleteByShortCode(String shortCode, String token) {
-        Url url = findByShortCode(shortCode);
+        Url url = lockedLink(shortCode);
         requireOwner(url, token);
         urlRepository.delete(url);
         log.info("event=link_deleted linkId={}", url.getId());
     }
 
     private static void requireOwner(Url url, String token) {
-        if (token == null || !hashToken(token).equals(url.getManagementTokenHash())) {
+        if (token == null || url.getManagementTokenHash() == null || !MessageDigest.isEqual(
+                hashToken(token).getBytes(StandardCharsets.US_ASCII),
+                url.getManagementTokenHash().getBytes(StandardCharsets.US_ASCII))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "A valid management token is required.");
         }
+    }
+
+    @Override
+    public Url findOwnedLink(String shortCode, String token) {
+        Url link = findByShortCode(shortCode);
+        requireOwner(link, token);
+        return link;
     }
 }

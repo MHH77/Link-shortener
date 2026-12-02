@@ -19,7 +19,7 @@ public class Url {
     private String originalUrl;
     @Column(name = "expiration_date")
     private ZonedDateTime expirationDate;
-    private int clickCount;
+    private long clickCount;
     @Column(length = 64)
     private String managementTokenHash;
     @Enumerated(EnumType.STRING)

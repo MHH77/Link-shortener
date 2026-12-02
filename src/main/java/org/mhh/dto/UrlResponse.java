@@ -13,5 +13,5 @@ public class UrlResponse {
     private String originalUrl;
     private String shortUrl;
     private ZonedDateTime expirationDate;
-    private int clickCount;
+    private long clickCount;
 }
