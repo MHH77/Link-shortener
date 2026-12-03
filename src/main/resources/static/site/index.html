@@ -7,6 +7,20 @@
 <label>Destination URL <input name="destination" type="url" maxlength="2048" placeholder="https://example.org/article" required></label>
 <label>Custom alias (optional) <input name="alias" pattern="[a-z0-9][a-z0-9\-]{2,39}" maxlength="40"></label>
 <button>Create short link</button></form><output id="created" aria-live="polite"></output>
+<h2>Manage a link</h2>
+<form id="manage" method="post" autocomplete="off">
+<label>Short code <input name="code" pattern="(@[a-z0-9][a-z0-9\-]{2,39}|[A-Za-z0-9]+)" maxlength="255" required></label>
+<label>Management token <input name="token" type="password" required></label>
+<label>Action <select name="action">
+<option value="analytics">View daily clicks</option><option value="edit">Edit link</option>
+<option value="rotate">Replace management token</option><option value="delete">Delete link</option>
+</select></label>
+<fieldset id="edit-fields" hidden disabled><legend>Change destination or expiry</legend>
+<label>New destination (leave blank to keep) <input name="destination" type="url" maxlength="2048"></label>
+<label>New expiry in your local time <input name="expiry" type="datetime-local"></label>
+<label><input type="checkbox" name="clearExpiry" style="width:auto;display:inline"> Remove current expiry</label>
+</fieldset>
+<button>Apply action</button></form><output id="managed" aria-live="polite"></output>
 <h2>Report a link</h2><p>Send a short code to the moderator for review.</p>
 <form id="report" method="post"><label>Short code, including @ for an alias
 <input name="code" maxlength="255" required></label><button>Report link</button></form>
