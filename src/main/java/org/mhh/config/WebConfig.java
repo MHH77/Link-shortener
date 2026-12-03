@@ -2,15 +2,16 @@ package org.mhh.config;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
-import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
     private final WriteQuota writeQuota;
+    private final String allowedOrigin;
 
-    public WebConfig(WriteQuota writeQuota) {
+    public WebConfig(WriteQuota writeQuota, @org.springframework.beans.factory.annotation.Value("${app.cors-origin:http://localhost:3000}") String allowedOrigin) {
         this.writeQuota = writeQuota;
+        this.allowedOrigin = allowedOrigin;
     }
 
     @Override
@@ -19,16 +20,17 @@ public class WebConfig implements WebMvcConfigurer {
     }
 
     @Override
+    public void addViewControllers(org.springframework.web.servlet.config.annotation.ViewControllerRegistry registry) {
+        registry.addViewController("/").setViewName("forward:/site/index.html");
+    }
+
+    @Override
     public void addCorsMappings(CorsRegistry registry) {
+        if (allowedOrigin.isBlank()) return;
         registry.addMapping("/api/**")
-                .allowedOrigins("http://localhost:3000") // آدرس React
+                .allowedOrigins(allowedOrigin)
                 .exposedHeaders("X-Management-Token")
                 .allowedMethods("GET", "POST", "PATCH", "DELETE", "OPTIONS");
     }
 
-    @Override
-    public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        // Add this handler *first* to ensure it takes precedence
-        registry.addResourceHandler("/**");
-    }
 }

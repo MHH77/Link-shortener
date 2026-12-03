@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Link shortener</title>
+<style>body{font:1rem/1.6 system-ui;margin:3rem auto;max-width:40rem;padding:0 1rem}label,input,output{display:block}input{box-sizing:border-box;width:100%;padding:.45rem}button{margin:1rem 0;padding:.45rem .9rem}output{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<script src="/site/links.js" defer></script></head><body><main>
+<h1>Shorten a link</h1><form id="create" method="post">
+<label>Destination URL <input name="destination" type="url" maxlength="2048" placeholder="https://example.org/article" required></label>
+<label>Custom alias (optional) <input name="alias" pattern="[a-z0-9][a-z0-9\-]{2,39}" maxlength="40"></label>
+<button>Create short link</button></form><output id="created" aria-live="polite"></output>
+<h2>Report a link</h2><p>Send a short code to the moderator for review.</p>
+<form id="report" method="post"><label>Short code, including @ for an alias
+<input name="code" maxlength="255" required></label><button>Report link</button></form>
+<output id="reported" aria-live="polite"></output></main></body></html>
