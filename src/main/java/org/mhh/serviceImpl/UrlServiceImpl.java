@@ -191,6 +191,17 @@ public class UrlServiceImpl implements UrlService {
     }
 
     @Override
+    @Transactional
+    public String rotateToken(String shortCode, String token) {
+        Url url = lockedLink(shortCode);
+        requireOwner(url, token);
+        String replacement = UUID.randomUUID().toString();
+        url.setManagementTokenHash(hashToken(replacement));
+        log.info("event=management_token_rotated linkId={}", url.getId());
+        return replacement;
+    }
+
+    @Override
     public Url findOwnedLink(String shortCode, String token) {
         Url link = findByShortCode(shortCode);
         requireOwner(link, token);

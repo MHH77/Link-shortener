@@ -65,6 +65,22 @@ class LinkApiTest {
                 "select count(*) from daily_click where link_id = ?", Integer.class, id));
     }
 
+    @Test void rotatingOwnerTokenRevokesPreviousAccess() throws Exception {
+        String link = ROOT + "/@rotate";
+        String token = api.perform(post(ROOT).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"originalUrl\":\"https://example.org/rotate\",\"alias\":\"rotate\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader(TOKEN);
+        String rotation = link + "/management-token";
+        api.perform(post(rotation)).andExpect(status().isForbidden());
+        String replacement = api.perform(post(rotation).header(TOKEN, token)).andExpect(status().isNoContent())
+                .andExpect(header().string("Cache-Control", "no-store")).andExpect(header().exists(TOKEN))
+                .andReturn().getResponse().getHeader(TOKEN);
+        api.perform(post(rotation).header(TOKEN, token)).andExpect(status().isForbidden());
+        api.perform(delete(link).header(TOKEN, token)).andExpect(status().isForbidden());
+        api.perform(get(link + "/analytics").header(TOKEN, replacement)).andExpect(status().isOk());
+        api.perform(head("/@rotate")).andExpect(redirectedUrl("https://example.org/rotate"));
+    }
+
     @Test void ownerUpdatesDestinationAndExpiry() throws Exception {
         String link = ROOT + "/@edit";
         String token = api.perform(post(ROOT).contentType(MediaType.APPLICATION_JSON)

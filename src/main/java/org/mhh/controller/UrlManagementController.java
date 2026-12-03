@@ -79,6 +79,14 @@ public class UrlManagementController {
         return ResponseEntity.ok(buildUrlResponse(url));
     }
 
+    @PostMapping("/{shortCode}/management-token")
+    public ResponseEntity<Void> rotateToken(@PathVariable String shortCode,
+            @RequestHeader(value = "X-Management-Token", required = false) String token) {
+        String replacement = urlService.rotateToken(shortCode, token);
+        return ResponseEntity.noContent().header("X-Management-Token", replacement)
+                .cacheControl(org.springframework.http.CacheControl.noStore()).build();
+    }
+
     @PatchMapping("/{shortCode}")
     @Operation(summary = "Update a short URL", description = "Changes the destination or expiration of a link. Requires the management token.")
     @ApiResponses(value = {

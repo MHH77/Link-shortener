@@ -3,6 +3,18 @@
 The current deployment target is one application process with persistent H2
 storage. The following are release gates, in dependency order.
 
+## Service scope for the first release
+
+| Step | Service and acceptance condition |
+| --- | --- |
+| 1. Publish and resolve links | Creation, alias reservation, editable destinations, expiry, GET redirects and uncounted HEAD previews are implemented. Verify a known link through the public hostname. |
+| 2. Manage ownership | Token authorization and rotation protect edits, deletion and daily analytics. Verify that a replaced token cannot manage the link and the short URL still resolves. |
+| 3. Serve browser users | Expose creation, reports and owner operations on the homepage. Check a full create, edit, analytics, rotate and delete journey before launch. |
+| 4. Respond to abuse | Quotas, a report queue, takedowns and decision history exist. Assign a responder, publish contact instructions and rehearse disabling and restoring a link. |
+| 5. Recover, monitor and deploy | Complete the operational gates below using the same artifact and database version intended for launch. Record results, artifact commit and responsible operator before exposing traffic. |
+
+## Deployment gates
+
 | Next change | Acceptance check |
 | --- | --- |
 | Rehearse the upgrade on deployment data | Restore a backup to a separate directory and follow the migration procedure below. |

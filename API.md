@@ -10,7 +10,8 @@ directory on persistent storage. Run the integration tests with `mvn test`.
 | GET /{code} | Redirects (302) and increments the click count. An expired link returns 410. |
 | HEAD /{code} | Returns the redirect location and checks expiry and moderation without counting a click. |
 | GET /api/v1/urls/{code} | Returns the destination, expiration and click count without counting a visit. |
-| DELETE /api/v1/urls/{code} | Requires the creation token in `X-Management-Token`. Returns 204 on success, 403 for an invalid token, or 404 for an unknown code. |
+| DELETE /api/v1/urls/{code} | Requires the current token in `X-Management-Token`. Returns 204 on success, 403 for an invalid token, or 404 for an unknown code. |
+| POST /api/v1/urls/{code}/management-token | Send the current `X-Management-Token`. On 204, save the replacement from the same response header; the previous token stops working immediately. There is no recovery if the replacement is lost. |
 | PATCH /api/v1/urls/{code} | Requires `X-Management-Token`. Changes the destination with `originalUrl`, sets a future `expirationDate`, or removes the expiry with `"clearExpiration":true`. Returns the updated link (200), 400 for an empty or invalid change, 403, 404, or 409 when the destination is already shortened. The short code, click count and moderation state are kept. |
 
 Example creation body: `{"originalUrl":"https://example.org/guide","alias":"guide"}`.
