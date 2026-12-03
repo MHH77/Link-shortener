@@ -21,7 +21,7 @@ jobs:
       - name: Build and run all tests
         run: mvn --batch-mode --no-transfer-progress clean verify
       - name: Check the executable JAR
-        run: ./ops/Test-PackagedApp.ps1
+        run: ./ops/Test-PackagedApp.ps1 -Production
       - uses: actions/upload-artifact@v4.6.2
         with:
           name: link-shortener-${{ github.sha }}

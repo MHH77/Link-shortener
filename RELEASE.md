@@ -7,10 +7,10 @@ storage. The following are release gates, in dependency order.
 | --- | --- |
 | Rehearse the upgrade on deployment data | Restore a backup to a separate directory and follow the migration procedure below. |
 | Verify hosted CI | The Windows workflow must pass on GitHub before releasing; download the JAR from the successful run for the chosen commit. |
-| Add operational metrics | Measure redirect latency, 4xx/5xx rates, throttled writes, and pending reports without URL, token or client identifiers as metric labels. Exercise alerts in staging. |
+| Connect monitoring and load-test | Collect redirect latency, status and 429 counts from private Actuator HTTP metrics and backlog from `links.reports.pending`. Exercise alerts and measure a hot link under expected peak traffic. |
 | Establish production operations | Configure TLS, trusted ingress, moderator secret rotation, off-host encrypted backups, retention and a recurring restore drill. Record recovery time and accepted data loss. |
 | Introduce account-based moderation if needed | Replace the shared token with roles and record the responsible moderator in a persistent audit history. |
-| Add owner workflows and analytics if needed | Authenticated owners can list their own links and update expiry; support aggregate counts by day under a defined retention policy. |
+| Review dependencies and assign abuse response | Resolve the Flyway/H2 compatibility warning, review dependency advisories, and assign a moderator and takedown contact before launch. |
 
 Multi-instance deployment is a separate milestone: move both quota enforcement
 and persistence to shared services and repeat the concurrency and failure tests.
@@ -61,3 +61,18 @@ to start until an operator approves adoption:
    `SPRING_DATASOURCE_URL=jdbc:h2:file:D:/recovery/link-shortener;IFEXISTS=TRUE`.
    Verify a known link, its details, and a controlled redirect before switching
    production traffic. Keep the original database until recovery is accepted.
+
+## Production configuration
+
+Set `SPRING_PROFILES_ACTIVE=prod`, `APP_BASE_URL` (HTTPS origin, no trailing slash),
+`LINK_DATABASE_URL` (a persistent file H2 JDBC URL), `LINK_DATABASE_PASSWORD`,
+and a random `MODERATOR_TOKEN` of at least 32 characters in the service environment.
+For an existing database, provision its password before switching the profile.
+Run the JAR as a supervised, unprivileged service. Set Caddy's `SHORT_HOST`
+to the same public hostname, validate `ops/Caddyfile` on the target host,
+and expose only Caddy's ports 80/443. The proxy must directly face clients.
+Keep management port 7071 private. Probe `/actuator/health/readiness` locally
+and a known HEAD redirect through TLS externally. Run
+`.\ops\Test-PackagedApp.ps1 -Production` to exercise the packaged profile
+against an isolated file database. Hosted CI, TLS renewal, restore rehearsal,
+on-call alert delivery and production capacity still require operator validation.

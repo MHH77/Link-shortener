@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$Production)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
@@ -19,18 +19,31 @@ try {
         '--server.port=0', '--spring.datasource.url=jdbc:h2:mem:packagecheck',
         '--logging.level.org.springframework.boot.web.embedded.tomcat.TomcatWebServer=INFO')
     $java = Join-Path $env:JAVA_HOME 'bin/java.exe'
+    if ($Production) {
+        $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+        $listener.Start()
+        try { $managementPort = $listener.LocalEndpoint.Port } finally { $listener.Stop() }
+        $arguments += @('--spring.profiles.active=prod', '--app.base-url=https://short.example',
+            '--app.moderation-token=local-package-check-0000000000000000',
+            '--spring.datasource.password=local-package-check', "--management.server.port=$managementPort")
+        $arguments = @($arguments | Where-Object { $_ -ne '--spring.datasource.url=jdbc:h2:mem:packagecheck' })
+        $arguments += '--spring.datasource.url=jdbc:h2:file:./packagecheck'
+    }
     $app = Start-Process $java -ArgumentList $arguments -WorkingDirectory $work.FullName -WindowStyle Hidden -PassThru -RedirectStandardOutput $logPath -RedirectStandardError $errorPath
     $deadline = [DateTime]::UtcNow.AddSeconds(90)
     do {
         if ($app.HasExited) { throw "Application exited with code $($app.ExitCode)." }
         $started = Select-String -LiteralPath $logPath -Pattern 'Tomcat started on port (\d+)' | Select-Object -First 1
-        if ($started) { break }
+        if ($started -and (!$Production -or (Select-String -LiteralPath $logPath -Pattern "Tomcat started on port $managementPort "))) { break }
         Start-Sleep -Milliseconds 250
     } while ([DateTime]::UtcNow -lt $deadline)
     if (!$started) { throw 'Timed out waiting for Tomcat.' }
     $base = 'http://127.0.0.1:' + $started.Matches[0].Groups[1].Value
-    $health = $client.GetStringAsync("$base/actuator/health").Result | ConvertFrom-Json
+    $admin = if ($Production) { "http://127.0.0.1:$managementPort" } else { $base }
+    $health = $client.GetStringAsync("$admin/actuator/health").Result | ConvertFrom-Json
     if ($health.status -ne 'UP') { throw 'Application health check failed.' }
+    if (!$client.GetStringAsync("$base/").Result.Contains('Shorten a link') -or
+        !$client.GetAsync("$base/site/links.js").Result.IsSuccessStatusCode) { throw 'Public forms unavailable.' }
     $destination = 'https://example.org/package-check'
     $body = [Net.Http.StringContent]::new((@{originalUrl=$destination} | ConvertTo-Json), [Text.Encoding]::UTF8, 'application/json')
     $created = $client.PostAsync("$base/api/v1/urls", $body).Result
@@ -41,6 +54,13 @@ try {
     if ([int]$redirect.StatusCode -ne 302 -or $redirect.Headers.Location.AbsoluteUri -ne $destination) { throw 'Unexpected redirect.' }
     $details = $client.GetStringAsync("$base/api/v1/urls$path").Result | ConvertFrom-Json
     if ($details.clickCount -ne 1) { throw 'Expected one recorded click.' }
+    if ($Production) {
+        if ($link.shortUrl -notlike 'https://short.example/*') { throw 'Unexpected public short URL.' }
+        if ([int]$client.GetAsync("$base/actuator/metrics").Result.StatusCode -ne 404) { throw 'Metrics exposed on public port.' }
+        foreach ($endpoint in @('health/readiness', 'health/liveness', 'metrics/links.reports.pending', 'metrics/http.server.requests')) {
+            if (!$client.GetAsync("$admin/actuator/$endpoint").Result.IsSuccessStatusCode) { throw "Unavailable: $endpoint" }
+        }
+    }
     Write-Output 'Packaged application passed health, creation, redirect and click-count checks.'
 } catch {
     foreach ($path in @($logPath, $errorPath)) {
@@ -54,5 +74,6 @@ try {
         $app.Dispose()
     }
     foreach ($path in @($logPath, $errorPath)) { [IO.File]::Delete($path) }
+    if ($Production) { [IO.File]::Delete((Join-Path $work.FullName 'packagecheck.mv.db')) }
     if (!(Get-ChildItem -LiteralPath $work.FullName -Force)) { [IO.Directory]::Delete($work.FullName) }
 }
