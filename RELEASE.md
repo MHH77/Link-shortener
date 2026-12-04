@@ -3,13 +3,35 @@
 The current deployment target is one application process with persistent H2
 storage. The following are release gates, in dependency order.
 
+## Backend review — December 4, 2026
+
+Keep the existing code generator, alias reservations, owner tokens and redirect
+transactions for the single-instance release. The December 3 token rotation is
+covered by an API test that also checks continued redirect access. The Angular
+team owns the browser application; its deployment consumes the contract in
+`API.md`. Backend release work does not require replacing the bundled homepage.
+
+| Priority | Finding | Next step and evidence needed |
+| --- | --- | --- |
+| P0: database and recovery | Flyway warns that the pinned H2 version exceeds its tested range. The automated legacy migration and snapshot checks use fixtures. | Select a supported version pair after dependency review; migrate a restored deployment copy, restart twice, compare known links, tokens and counts, then time a rollback to the original snapshot. |
+| P0: redirect capacity | A counted GET locks its link and writes lifetime and daily counts in one transaction. Concurrent correctness tests do not establish a throughput target. | Agree peak requests/second and p95 latency with operations. Test one popular link and a mixed workload against file H2 on target storage. Record latency, errors and final counts before changing the write path. |
+| P0: abuse response | Reports, decisions and backlog metrics exist. The shared moderator secret records state changes but cannot attribute actions to a person. | Assign and drill a responder, verify queue alerts and restoration, and agree decision retention. Require named moderator identities before delegating access across independent responders. |
+| P0: deployment and client handoff | Local production smoke checks use loopback and a disposable database. They cannot verify ingress, alert delivery or the deployed Angular origin. | Run hosted CI, deploy its artifact to staging, and exercise create, rotate, edit, quota/retry and delete from the real UI origin. Verify two independent clients have independent write quotas through ingress. |
+| Conditional: additional instances | A local quota and file database assume exactly one writer process. | If availability requirements demand replicas, plan shared transactional storage and a shared quota first; repeat concurrent redirect, moderation, recovery and failover checks before scaling. |
+
+The December 4 implementation sets no-store on mutable link responses, exposes
+the browser headers needed for ownership and retry, and makes decision history
+available to authorized moderators even after link deletion. The local evidence
+is a passing 13-test Maven verification and a production-profile JAR smoke test.
+Hosted CI, production recovery time and sustained traffic capacity remain open.
+
 ## Service scope for the first release
 
 | Step | Service and acceptance condition |
 | --- | --- |
 | 1. Publish and resolve links | Creation, alias reservation, editable destinations, expiry, GET redirects and uncounted HEAD previews are implemented. Verify a known link through the public hostname. |
 | 2. Manage ownership | Token authorization and rotation protect edits, deletion and daily analytics. Verify that a replaced token cannot manage the link and the short URL still resolves. |
-| 3. Serve browser users | Expose creation, reports and owner operations on the homepage. Check a full create, edit, analytics, rotate and delete journey before launch. |
+| 3. Serve browser clients | Configure the Angular origin and verify create, edit, analytics, rotate and delete through the deployed API with the UI team. |
 | 4. Respond to abuse | Quotas, a report queue, takedowns and decision history exist. Assign a responder, publish contact instructions and rehearse disabling and restoring a link. |
 | 5. Recover, monitor and deploy | Complete the operational gates below using the same artifact and database version intended for launch. Record results, artifact commit and responsible operator before exposing traffic. |
 
