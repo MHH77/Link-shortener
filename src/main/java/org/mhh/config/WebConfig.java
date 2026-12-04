@@ -37,8 +37,8 @@ public class WebConfig implements WebMvcConfigurer {
         if (allowedOrigin.isBlank()) return;
         registry.addMapping("/api/**")
                 .allowedOrigins(allowedOrigin)
-                .exposedHeaders("X-Management-Token")
-                .allowedMethods("GET", "POST", "PATCH", "DELETE", "OPTIONS");
+                .exposedHeaders("X-Management-Token", "Retry-After")
+                .allowedMethods("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS");
     }
 
 }

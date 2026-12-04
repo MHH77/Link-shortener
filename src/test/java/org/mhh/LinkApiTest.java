@@ -23,6 +23,18 @@ class LinkApiTest {
     private static final String ROOT = "/api/v1/urls";
     private static final String TOKEN = "X-Management-Token";
 
+    @Test void browserContractAllowsOnlyConfiguredOrigin() throws Exception {
+        String origin = "http://localhost:3000";
+        String review = "/api/v1/moderation/links/@review";
+        api.perform(options(review).header("Origin", origin).header("Access-Control-Request-Method", "PUT")
+                .header("Access-Control-Request-Headers", "X-Moderator-Token"))
+                .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", origin));
+        api.perform(options(review).header("Origin", "https://unconfigured.example")
+                .header("Access-Control-Request-Method", "PUT")).andExpect(status().isForbidden());
+        api.perform(get(ROOT + "/unknown").header("Origin", origin)).andExpect(status().isNotFound())
+                .andExpect(header().string("Access-Control-Expose-Headers", "X-Management-Token, Retry-After"));
+    }
+
     @Test void moderatorCanDisableAndRestoreReportedLink() throws Exception {
         String path = "/api/v1/moderation/links/@review";
         String queue = "/api/v1/moderation/reports";

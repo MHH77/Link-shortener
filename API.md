@@ -1,5 +1,10 @@
 # Link shortener
 
+For a separately deployed Angular client, set `APP_CORS_ORIGIN` in production
+to its exact HTTPS origin without a trailing slash. Leaving it empty enables
+same-origin use only. Browser clients can read both `X-Management-Token` and
+`Retry-After`. Keep moderator credentials out of public client bundles.
+
 Run `mvn spring-boot:run`. The default public address is `http://localhost:7070`;
 set `APP_BASE_URL` to the public origin when deploying. Keep the H2 `data/`
 directory on persistent storage. Run the integration tests with `mvn test`.
