@@ -37,8 +37,10 @@ class LinkApiTest {
         api.perform(put(path).param("disabled", "true")).andExpect(status().isForbidden());
         api.perform(get("/@review")).andExpect(status().isFound());
         api.perform(put(path).header(header, "test-moderator").param("disabled", "true")).andExpect(status().isNoContent());
-        api.perform(get("/@review")).andExpect(status().isGone());
-        api.perform(head("/@review")).andExpect(status().isGone());
+        api.perform(get("/@review")).andExpect(status().isGone())
+                .andExpect(header().string("Cache-Control", "no-store"));
+        api.perform(head("/@review")).andExpect(status().isGone())
+                .andExpect(header().string("Cache-Control", "no-store"));
         api.perform(get(ROOT + "/@review")).andExpect(jsonPath("$.clickCount").value(1));
         api.perform(get(queue).header(header, "test-moderator")).andExpect(content().json("[]", true));
         api.perform(put(path).header(header, "test-moderator").param("disabled", "false")).andExpect(status().isNoContent());

@@ -47,7 +47,6 @@ public class RedirectController {
     }
 
     private void sendRedirect(HttpServletResponse response, String destination) throws IOException {
-        response.setHeader("Cache-Control", "no-store");
         response.sendRedirect(destination);
     }
 }
