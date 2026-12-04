@@ -47,6 +47,13 @@ the `X-Moderator-Token` header, list pending codes using
 or restore. Disabled redirects return 410 without recording clicks. With no
 configured token, moderator operations are unavailable.
 
+Moderators can read decision history at `GET /api/v1/moderation/decisions`
+using the same moderator header. Each page contains up to 50 decisions, highest
+ID first. Pass the last returned ID as `?beforeId=...` for the next page; an
+empty array ends the traversal. Records contain decision ID, internal link ID,
+previous and next state, and decision time. They remain available after owner
+deletion. The shared moderator credential cannot identify individual reviewers.
+
 Custom aliases remain reserved after deletion. Migration reserves existing aliases;
 aliases deleted before the upgrade cannot be recovered from the live database.
 

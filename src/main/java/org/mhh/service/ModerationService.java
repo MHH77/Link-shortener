@@ -32,6 +32,18 @@ public class ModerationService {
         return links.reportedCodes(PageRequest.of(page, 50));
     }
 
+    public record Decision(long id, long linkId, String previousState, String nextState,
+                           java.time.OffsetDateTime decidedAt) {}
+
+    @Transactional(readOnly = true)
+    public List<Decision> decisions(Long beforeId) {
+        String query = "select id, link_id, previous_state, next_state, decided_at from moderation_decision"
+                + (beforeId == null ? "" : " where id < ?") + " order by id desc limit 50";
+        return jdbc.query(query, (row, index) -> new Decision(row.getLong(1), row.getLong(2),
+                row.getString(3), row.getString(4), row.getObject(5, java.time.OffsetDateTime.class)),
+                beforeId == null ? new Object[0] : new Object[]{beforeId});
+    }
+
     @Transactional
     public void review(String code, boolean disabled) {
         Url link = locked(code);

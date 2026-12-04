@@ -42,6 +42,15 @@ public class ModerationController {
         moderation.review(code, disabled);
     }
 
+    @GetMapping("/moderation/decisions")
+    public List<ModerationService.Decision> decisions(
+            @RequestHeader(value = "X-Moderator-Token", required = false) String token,
+            @RequestParam(required = false) Long beforeId) {
+        authorize(token);
+        if (beforeId != null && beforeId < 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid cursor");
+        return moderation.decisions(beforeId);
+    }
+
     private void authorize(String token) {
         if (adminToken.isBlank() || token == null || !MessageDigest.isEqual(
                 adminToken.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8))) {

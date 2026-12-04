@@ -59,6 +59,27 @@ class LinkApiTest {
         api.perform(get("/@review")).andExpect(status().isFound());
     }
 
+    @Test void decisionsRemainReviewableAfterOwnerDeletion() throws Exception {
+        String history = "/api/v1/moderation/decisions";
+        String header = "X-Moderator-Token";
+        String token = api.perform(post(ROOT).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"originalUrl\":\"https://example.org/audit\",\"alias\":\"audit\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader(TOKEN);
+        long linkId = links.findByShortCode("@audit").orElseThrow().getId();
+        for (String disabled : new String[]{"true", "false"}) {
+            api.perform(put("/api/v1/moderation/links/@audit").header(header, "test-moderator")
+                    .param("disabled", disabled)).andExpect(status().isNoContent());
+        }
+        api.perform(delete(ROOT + "/@audit").header(TOKEN, token)).andExpect(status().isNoContent());
+        api.perform(get(history).header(TOKEN, token)).andExpect(status().isForbidden());
+        api.perform(get(history).header(header, "test-moderator").param("beforeId", "0")).andExpect(status().isBadRequest());
+        long newest = jdbc.queryForObject("select max(id) from moderation_decision where link_id=?", Long.class, linkId);
+        api.perform(get(history).header(header, "test-moderator")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(newest)).andExpect(jsonPath("$[0].nextState").value("ACTIVE"));
+        api.perform(get(history).header(header, "test-moderator").param("beforeId", Long.toString(newest)))
+                .andExpect(jsonPath("$[0].linkId").value(linkId)).andExpect(jsonPath("$[0].nextState").value("DISABLED"));
+    }
+
     @Test void analyticsRequireOwnershipAndExpireOldBuckets() throws Exception {
         String token = api.perform(post(ROOT).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"originalUrl\":\"https://example.org/stats\",\"alias\":\"stats\"}"))
