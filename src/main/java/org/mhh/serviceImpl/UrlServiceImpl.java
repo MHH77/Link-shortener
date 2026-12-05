@@ -46,9 +46,7 @@ public class UrlServiceImpl implements UrlService {
         Optional<Url> existingUrl = urlRepository.findByOriginalUrl(request.getOriginalUrl());
 
         if (existingUrl.isPresent()) {
-            throw new DuplicateUrlException(
-                    "The URL '" + request.getOriginalUrl() + "' has already been shortened. The short code is: " + existingUrl.get().getShortCode()
-            );
+            throw new DuplicateUrlException("That destination or alias is already in use.");
         }
 
         Url newUrl = new Url();

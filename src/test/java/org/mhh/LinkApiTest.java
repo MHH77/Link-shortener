@@ -23,6 +23,18 @@ class LinkApiTest {
     private static final String ROOT = "/api/v1/urls";
     private static final String TOKEN = "X-Management-Token";
 
+    @Test void duplicateCreationDoesNotDiscloseTheExistingLink() throws Exception {
+        String destination = "https://example.org/duplicate-private";
+        api.perform(post(ROOT).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"originalUrl\":\"" + destination + "\",\"alias\":\"private-alias\"}"))
+                .andExpect(status().isCreated());
+        api.perform(post(ROOT).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"originalUrl\":\"" + destination + "\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(header().doesNotExist(TOKEN))
+                .andExpect(jsonPath("$.message").value("That destination or alias is already in use."));
+    }
+
     @Test void browserContractAllowsOnlyConfiguredOrigin() throws Exception {
         String origin = "http://localhost:3000";
         String review = "/api/v1/moderation/links/@review";
