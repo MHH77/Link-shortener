@@ -47,6 +47,6 @@ public class RedirectController {
     }
 
     private void sendRedirect(HttpServletResponse response, String destination) throws IOException {
-        response.sendRedirect(destination);
+        response.sendRedirect(java.net.URI.create(destination).toASCIIString());
     }
 }

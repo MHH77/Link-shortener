@@ -35,6 +35,17 @@ class LinkApiTest {
                 .andExpect(jsonPath("$.message").value("That destination or alias is already in use."));
     }
 
+    @Test void unicodeDestinationsProduceAnAsciiLocationWithoutDoubleEncoding() throws Exception {
+        String destination = "https://example.org/東京?q=one%20two#旅";
+        String location = "https://example.org/%E6%9D%B1%E4%BA%AC?q=one%20two#%E6%97%85";
+        api.perform(post(ROOT).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"originalUrl\":\"" + destination + "\",\"alias\":\"unicode\"}"))
+                .andExpect(status().isCreated());
+        api.perform(head("/@unicode")).andExpect(status().isFound()).andExpect(header().string("Location", location));
+        api.perform(get("/@unicode")).andExpect(status().isFound()).andExpect(header().string("Location", location));
+        api.perform(get(ROOT + "/@unicode")).andExpect(jsonPath("$.clickCount").value(1));
+    }
+
     @Test void browserContractAllowsOnlyConfiguredOrigin() throws Exception {
         String origin = "http://localhost:3000";
         String review = "/api/v1/moderation/links/@review";
