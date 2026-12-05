@@ -47,6 +47,13 @@ the `X-Moderator-Token` header, list pending codes using
 or restore. Disabled redirects return 410 without recording clicks. With no
 configured token, moderator operations are unavailable.
 
+For a decision based on an inspected destination, send the JSON body
+`{"expectedDestination":"https://example.org/guide"}` with the review PUT.
+Use the exact `originalUrl` from link details. If it has changed, the server
+returns 409 without changing state or recording a decision. Read the current
+details and review them before retrying. Omitting the body applies the decision
+to the short code regardless of its current destination.
+
 Moderators can read decision history at `GET /api/v1/moderation/decisions`
 using the same moderator header. Each page contains up to 50 decisions, highest
 ID first. Pass the last returned ID as `?beforeId=...` for the next page; an

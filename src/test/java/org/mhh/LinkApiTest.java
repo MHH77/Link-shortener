@@ -82,6 +82,28 @@ class LinkApiTest {
         api.perform(get("/@review")).andExpect(status().isFound());
     }
 
+    @Test void conditionalReviewChecksTheDestinationBeforeRecordingADecision() throws Exception {
+        String original = "https://example.org/before-review";
+        String updated = "https://example.org/after-review";
+        String token = api.perform(post(ROOT).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"originalUrl\":\"" + original + "\",\"alias\":\"changed\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader(TOKEN);
+        api.perform(patch(ROOT + "/@changed").header(TOKEN, token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"originalUrl\":\"" + updated + "\"}")).andExpect(status().isOk());
+        String review = "/api/v1/moderation/links/@changed";
+        api.perform(put(review).header("X-Moderator-Token", "test-moderator").param("disabled", "true")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"expectedDestination\":\"" + original + "\"}"))
+                .andExpect(status().isConflict());
+        api.perform(head("/@changed")).andExpect(status().isFound());
+        long id = links.findByShortCode("@changed").orElseThrow().getId();
+        org.junit.jupiter.api.Assertions.assertEquals(0, jdbc.queryForObject(
+                "select count(*) from moderation_decision where link_id=?", Integer.class, id));
+        api.perform(put(review).header("X-Moderator-Token", "test-moderator").param("disabled", "true")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"expectedDestination\":\"" + updated + "\"}"))
+                .andExpect(status().isNoContent());
+        api.perform(head("/@changed")).andExpect(status().isGone());
+    }
+
     @Test void decisionsRemainReviewableAfterOwnerDeletion() throws Exception {
         String history = "/api/v1/moderation/decisions";
         String header = "X-Moderator-Token";

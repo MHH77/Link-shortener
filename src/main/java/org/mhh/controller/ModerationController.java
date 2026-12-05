@@ -37,10 +37,14 @@ public class ModerationController {
     @PutMapping("/moderation/links/{code}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void review(@RequestHeader(value = "X-Moderator-Token", required = false) String token,
-                       @PathVariable String code, @RequestParam boolean disabled) {
+                       @PathVariable String code, @RequestParam boolean disabled,
+                       @RequestBody(required = false) @jakarta.validation.Valid ReviewCondition condition) {
         authorize(token);
-        moderation.review(code, disabled);
+        moderation.review(code, disabled, condition == null ? null : condition.expectedDestination());
     }
+
+    public record ReviewCondition(@jakarta.validation.constraints.NotBlank
+                                  @jakarta.validation.constraints.Size(max = 2048) String expectedDestination) {}
 
     @GetMapping("/moderation/decisions")
     public List<ModerationService.Decision> decisions(

@@ -45,8 +45,12 @@ public class ModerationService {
     }
 
     @Transactional
-    public void review(String code, boolean disabled) {
+    public void review(String code, boolean disabled, String expectedDestination) {
         Url link = locked(code);
+        if (expectedDestination != null && !expectedDestination.equals(link.getOriginalUrl())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "Destination changed; review the current destination.");
+        }
         ModerationState next = disabled ? ModerationState.DISABLED : ModerationState.ACTIVE;
         if (link.getModerationState() != next) {
             jdbc.update("insert into moderation_decision(link_id, previous_state, next_state) values (?, ?, ?)",
