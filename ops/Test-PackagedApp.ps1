@@ -1,7 +1,9 @@
 [CmdletBinding()]
-param([switch]$Production)
+param([switch]$Production, [switch]$Capacity, [ValidateRange(4,100000)][int]$Requests = 200,
+    [ValidateRange(1,128)][int]$Concurrency = 8)
 
 $ErrorActionPreference = 'Stop'
+if ($Capacity -and !$Production) { throw 'Capacity checks require -Production for file-backed storage.' }
 Add-Type -AssemblyName System.Net.Http
 $artifacts = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '../target') -Filter '*.jar' -File)
 if ($artifacts.Count -ne 1) { throw 'Expected one application JAR. Run mvn clean verify first.' }
@@ -59,6 +61,30 @@ try {
         if ([int]$client.GetAsync("$base/actuator/metrics").Result.StatusCode -ne 404) { throw 'Metrics exposed on public port.' }
         foreach ($endpoint in @('health/readiness', 'health/liveness', 'metrics/links.reports.pending', 'metrics/http.server.requests')) {
             if (!$client.GetAsync("$admin/actuator/$endpoint").Result.IsSuccessStatusCode) { throw "Unavailable: $endpoint" }
+        }
+    }
+    if ($Capacity) {
+        # Only exercise links in the disposable instance created by this script.
+        $paths = @()
+        foreach ($index in 0..3) {
+            $payload = [Net.Http.StringContent]::new((@{originalUrl="https://example.org/capacity/$index";alias="capacity-$index"} | ConvertTo-Json), [Text.Encoding]::UTF8, 'application/json')
+            try {
+                $result = $client.PostAsync("$base/api/v1/urls", $payload).Result
+                try { if ([int]$result.StatusCode -ne 201) { throw 'Could not create capacity fixture.' } }
+                finally { $result.Dispose() }
+            } finally { $payload.Dispose() }
+            $paths += "/@capacity-$index"
+        }
+        $runner = Join-Path $PSScriptRoot 'RedirectCapacity.java'
+        foreach ($width in 1,4) {
+            & $java $runner $base $width $Requests $Concurrency
+            if ($LASTEXITCODE -ne 0) { throw 'Redirect capacity check failed.' }
+            for ($index = 0; $index -lt $width; $index++) {
+                $expected = [Math]::Floor(($Requests + $width - 1 - $index) / $width)
+                if ($width -eq 4 -and $index -eq 0) { $expected += $Requests }
+                $details = $client.GetStringAsync("$base/api/v1/urls$($paths[$index])").Result | ConvertFrom-Json
+                if ($details.clickCount -ne $expected) { throw "Incorrect click count on $($paths[$index]): expected $expected, got $($details.clickCount)." }
+            }
         }
     }
     Write-Output 'Packaged application passed health, creation, redirect and click-count checks.'

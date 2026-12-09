@@ -3,6 +3,41 @@
 The current deployment target is one application process with persistent H2
 storage. The following are release gates, in dependency order.
 
+## December 9 backend review
+
+The release target remains one Java process on persistent storage. The Angular
+team owns UI deployment; the backend owns CORS, token headers and API behavior.
+The moderator preview and conditional decision cover the review workflow. CI
+now checks counted redirects against the packaged application before archiving it.
+A local run of 200 requests at concurrency 8 per workload had zero errors and
+exact counts: one link reached 442 requests/s (p95 100 ms); four links reached
+653 requests/s (p95 26 ms). These short local runs establish correctness only.
+
+Before staging, prevent new destinations from pointing back to the shortener
+and make normal production startup refuse a missing database. Then resolve
+the Flyway/H2 version warning and run the deployment gates below on a restored
+copy and on target storage. Release only after the operator records the artifact,
+restore time, agreed traffic budget, alert delivery and Angular origin check.
+
+## Backend release sequence — December 5, 2026
+
+1. Link creation and resolution: duplicate responses now omit the existing code;
+   GET and HEAD encode Unicode destination paths for HTTP. Keep the existing
+   owner and analytics contracts for the separately deployed Angular client.
+2. Moderation: use the conditional decision body in `API.md` when reviewing
+   an inspected destination. Confirm the responder sees a conflict after an owner edit.
+3. Capacity: after `mvn clean verify`, run
+   `.\ops\Test-PackagedApp.ps1 -Production -Capacity -Requests 200 -Concurrency 8`.
+   This uses a disposable file database in the system temp directory and exercises
+   a hot link and four links at fixed concurrency. Each run reports redirect
+   errors, requests/second and p95 request time, and checks exact lifetime counts.
+   Repeat on the release host with its temp directory on the intended database
+   volume. Agree the peak traffic and latency budget before accepting the results.
+4. Release decision: resolve the database compatibility warning, rehearse recovery
+   from deployment data, verify the hosted artifact and real Angular origin through
+   TLS, and drill quota, takedown and alert delivery using the gates below.
+   Do not infer launch capacity or recovery time from the local fixture.
+
 ## Backend review — December 4, 2026
 
 Keep the existing code generator, alias reservations, owner tokens and redirect
