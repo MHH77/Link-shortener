@@ -30,6 +30,18 @@ try {
             '--spring.datasource.password=local-package-check', "--management.server.port=$managementPort")
         $arguments = @($arguments | Where-Object { $_ -ne '--spring.datasource.url=jdbc:h2:mem:packagecheck' })
         $arguments += '--spring.datasource.url=jdbc:h2:file:./packagecheck'
+        $probe = Start-Process $java -ArgumentList ($arguments + '--LINK_DATABASE_MUST_EXIST=true') -WorkingDirectory $work.FullName -WindowStyle Hidden -PassThru -RedirectStandardOutput $logPath -RedirectStandardError $errorPath
+        try {
+            if (!$probe.WaitForExit(60000)) { throw 'Missing database did not stop production startup.' }
+            if ($probe.ExitCode -eq 0 -or (Test-Path (Join-Path $work.FullName 'packagecheck.mv.db')) -or
+                !(Select-String -LiteralPath $logPath,$errorPath -SimpleMatch 'IFEXISTS=true')) {
+                throw 'Expected startup to fail specifically because the database does not exist.'
+            }
+        } finally {
+            if (!$probe.HasExited) { $probe.Kill(); $probe.WaitForExit() }
+            $probe.Dispose()
+        }
+        $arguments += '--LINK_DATABASE_MUST_EXIST=false'
     }
     $app = Start-Process $java -ArgumentList $arguments -WorkingDirectory $work.FullName -WindowStyle Hidden -PassThru -RedirectStandardOutput $logPath -RedirectStandardError $errorPath
     $deadline = [DateTime]::UtcNow.AddSeconds(90)

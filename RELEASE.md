@@ -13,8 +13,8 @@ A local run of 200 requests at concurrency 8 per workload had zero errors and
 exact counts: one link reached 442 requests/s (p95 100 ms); four links reached
 653 requests/s (p95 26 ms). These short local runs establish correctness only.
 
-Before staging, prevent new destinations from pointing back to the shortener
-and make normal production startup refuse a missing database. Then resolve
+Create and edit reject destinations on the public origin, and normal production
+startup refuses a missing database. The next backend step is to resolve
 the Flyway/H2 version warning and run the deployment gates below on a restored
 copy and on target storage. Release only after the operator records the artifact,
 restore time, agreed traffic budget, alert delivery and Angular origin check.
@@ -137,6 +137,12 @@ Set `SPRING_PROFILES_ACTIVE=prod`, `APP_BASE_URL` (HTTPS origin, no trailing sla
 `LINK_DATABASE_URL` (a persistent file H2 JDBC URL), `LINK_DATABASE_PASSWORD`,
 and a random `MODERATOR_TOKEN` of at least 32 characters in the service environment.
 For an existing database, provision its password before switching the profile.
+Normal production startup requires the database file to exist. On a first
+installation only, verify the persistent volume and path, set
+`LINK_DATABASE_MUST_EXIST=false`, and start the service to initialize the schema.
+Remove the override and restart before admitting traffic. If an established
+installation reports a missing database, check the mount and restore procedure;
+do not enable creation to clear the error.
 Run the JAR as a supervised, unprivileged service. Set Caddy's `SHORT_HOST`
 to the same public hostname, validate `ops/Caddyfile` on the target host,
 and expose only Caddy's ports 80/443. The proxy must directly face clients.
