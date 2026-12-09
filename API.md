@@ -54,6 +54,11 @@ returns 409 without changing state or recording a decision. Read the current
 details and review them before retrying. Omitting the body applies the decision
 to the short code regardless of its current destination.
 
+Before a decision, use `GET /api/v1/moderation/links/{code}` with the moderator
+header to read `originalUrl`, `state` (ACTIVE, REPORTED or DISABLED),
+`expirationDate` and `clickCount`. This lookup never follows the destination
+or counts a visit and works for disabled and expired links.
+
 Moderators can read decision history at `GET /api/v1/moderation/decisions`
 using the same moderator header. Each page contains up to 50 decisions, highest
 ID first. Pass the last returned ID as `?beforeId=...` for the next page; an

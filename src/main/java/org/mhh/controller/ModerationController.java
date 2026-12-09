@@ -34,6 +34,13 @@ public class ModerationController {
         return moderation.pending(page);
     }
 
+    @GetMapping("/moderation/links/{code}")
+    public ModerationService.Preview preview(@RequestHeader(value = "X-Moderator-Token", required = false) String token,
+                                             @PathVariable String code) {
+        authorize(token);
+        return moderation.preview(code);
+    }
+
     @PutMapping("/moderation/links/{code}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void review(@RequestHeader(value = "X-Moderator-Token", required = false) String token,

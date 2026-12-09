@@ -35,6 +35,17 @@ public class ModerationService {
     public record Decision(long id, long linkId, String previousState, String nextState,
                            java.time.OffsetDateTime decidedAt) {}
 
+    public record Preview(String originalUrl, ModerationState state, java.time.ZonedDateTime expirationDate,
+                          long clickCount) {}
+
+    @Transactional(readOnly = true)
+    public Preview preview(String code) {
+        Url link = links.findByShortCode(code).orElseThrow(() -> new UrlNotFoundException("Link not found"));
+        return new Preview(link.getOriginalUrl(),
+                link.getModerationState() == null ? ModerationState.ACTIVE : link.getModerationState(),
+                link.getExpirationDate(), link.getClickCount());
+    }
+
     @Transactional(readOnly = true)
     public List<Decision> decisions(Long beforeId) {
         String query = "select id, link_id, previous_state, next_state, decided_at from moderation_decision"
