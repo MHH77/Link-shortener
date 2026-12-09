@@ -25,6 +25,8 @@ Aliases accept 3–40 lowercase letters, digits and hyphens, starting with a let
 An optional `expirationDate` accepts a future ISO timestamp with a timezone.
 Duplicate destinations or aliases return 409. Destinations must be absolute HTTP(S)
 URLs without embedded credentials and can contain up to 2048 characters.
+Create and edit return 400 for destinations on the configured public origin,
+so a short link cannot be pointed back at itself or chained to another local link.
 
 Links created before management tokens were introduced remain readable. They cannot
 be deleted through the public API; an administrator must manage those records.

@@ -23,6 +23,19 @@ class LinkApiTest {
     private static final String ROOT = "/api/v1/urls";
     private static final String TOKEN = "X-Management-Token";
 
+    @Test void cannotCreateOrEditLinksBackToThePublicOrigin() throws Exception {
+        String path = "/@cycle";
+        String loop = "{\"originalUrl\":\"http://LOCALHOST.:7070/@cycle?from=test#jump\",\"alias\":\"cycle\"}";
+        api.perform(post(ROOT).contentType(MediaType.APPLICATION_JSON).content(loop))
+                .andExpect(status().isBadRequest());
+        String token = api.perform(post(ROOT).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"originalUrl\":\"http://localhost:8080/page\",\"alias\":\"cycle\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader(TOKEN);
+        api.perform(patch(ROOT + path).header(TOKEN, token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"originalUrl\":\"http://localhost:7070/@cycle\"}")).andExpect(status().isBadRequest());
+        api.perform(head(path)).andExpect(redirectedUrl("http://localhost:8080/page"));
+    }
+
     @Test void duplicateCreationDoesNotDiscloseTheExistingLink() throws Exception {
         String destination = "https://example.org/duplicate-private";
         api.perform(post(ROOT).contentType(MediaType.APPLICATION_JSON)

@@ -39,6 +39,9 @@ public class UrlServiceImpl implements UrlService {
     @Value("${url-shortener.id-offset}")
     private long idOffset;
 
+    @Value("${app.base-url}")
+    private URI publicOrigin;
+
     @Override
     @Transactional
     public CreatedLink createUrl(CreateUrlRequest request) {
@@ -80,16 +83,32 @@ public class UrlServiceImpl implements UrlService {
         return ex;
     }
 
-    private static void validateDestination(String value) {
+    private void validateDestination(String value) {
         try {
             URI uri = URI.create(value);
             if (("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
                     && uri.getHost() != null && uri.getRawUserInfo() == null && uri.getPort() <= 65535) {
+                if (uri.getScheme().equalsIgnoreCase(publicOrigin.getScheme())
+                        && hostName(uri).equalsIgnoreCase(hostName(publicOrigin))
+                        && effectivePort(uri) == effectivePort(publicOrigin)) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Choose a destination outside the shortener's public origin.");
+                }
                 return;
             }
         } catch (IllegalArgumentException ignored) {
         }
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use an absolute HTTP or HTTPS URL without credentials.");
+    }
+
+    private static String hostName(URI uri) {
+        String host = uri.getHost();
+        return host.endsWith(".") ? host.substring(0, host.length() - 1) : host;
+    }
+
+    private static int effectivePort(URI uri) {
+        if (uri.getPort() != -1) return uri.getPort();
+        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
     }
 
     private static String hashToken(String token) {
