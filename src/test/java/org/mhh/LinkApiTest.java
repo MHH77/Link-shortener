@@ -23,6 +23,24 @@ class LinkApiTest {
     private static final String ROOT = "/api/v1/urls";
     private static final String TOKEN = "X-Management-Token";
 
+    @Test void reportIncludesEmptyDaysAndRejectsUnavailableDates() throws Exception {
+        var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+        String token = api.perform(post(ROOT).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"originalUrl\":\"https://example.org/report-range\",\"alias\":\"range\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader(TOKEN);
+        String report = ROOT + "/@range/analytics/report";
+        api.perform(head("/@range")).andExpect(status().isFound());
+        api.perform(get("/@range")).andExpect(status().isFound());
+        api.perform(get(report).param("from", today.minusDays(1).toString()).param("to", today.toString()))
+                .andExpect(status().isForbidden());
+        api.perform(get(report).header(TOKEN, token).param("from", today.minusDays(1).toString()).param("to", today.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalClicks").value(1))
+                .andExpect(jsonPath("$.days[0].day").value(today.minusDays(1).toString()))
+                .andExpect(jsonPath("$.days[0].clicks").value(0)).andExpect(jsonPath("$.days[1].clicks").value(1));
+        api.perform(get(report).header(TOKEN, token).param("from", today.minusDays(30).toString()).param("to", today.toString()))
+                .andExpect(status().isBadRequest());
+    }
+
     @Test void cannotCreateOrEditLinksBackToThePublicOrigin() throws Exception {
         String path = "/@cycle";
         String loop = "{\"originalUrl\":\"http://LOCALHOST.:7070/@cycle?from=test#jump\",\"alias\":\"cycle\"}";

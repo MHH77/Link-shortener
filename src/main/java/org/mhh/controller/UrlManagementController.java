@@ -40,6 +40,14 @@ public class UrlManagementController {
         return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(analytics.recent(link.getId()));
     }
 
+    @GetMapping("/{shortCode}/analytics/report")
+    @Operation(summary = "Get owner click totals and daily counts for an inclusive UTC date range")
+    public org.mhh.service.LinkAnalytics.Report report(@PathVariable String shortCode,
+            @RequestHeader(value = "X-Management-Token", required = false) String token,
+            @RequestParam java.time.LocalDate from, @RequestParam java.time.LocalDate to) {
+        return analytics.report(urlService.findOwnedLink(shortCode, token).getId(), from, to);
+    }
+
     @Value("${app.base-url}")
     private String baseUrl;
 

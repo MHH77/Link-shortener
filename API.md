@@ -1,5 +1,19 @@
 # Link shortener
 
+## Click reports
+
+`GET /api/v1/urls/{code}/analytics/report?from=2026-12-10&to=2026-12-11`
+requires the link's `X-Management-Token`. Both ISO dates are required, inclusive,
+and must fall within today and the preceding 29 UTC calendar days. Example:
+
+```json
+{"from":"2026-12-10","to":"2026-12-11","totalClicks":2,"days":[{"day":"2026-12-10","clicks":0},{"day":"2026-12-11","clicks":2}]}
+```
+
+The total covers the selected dates. Days without visits appear with zero.
+Invalid ranges or malformed dates return 400; invalid ownership returns 403;
+unknown codes return 404. The existing sparse daily analytics endpoint remains available.
+
 ## Owner workspaces
 
 Create a private link directory with `POST /api/v1/workspaces` (no body).

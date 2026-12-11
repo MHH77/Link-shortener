@@ -14,6 +14,23 @@ public class LinkAnalytics {
     private final JdbcTemplate jdbc;
 
     public record DailyClicks(LocalDate day, long clicks) {}
+    public record Report(LocalDate from, LocalDate to, long totalClicks, List<DailyClicks> days) {}
+
+    public Report report(long linkId, LocalDate from, LocalDate to) {
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        if (from.isAfter(to) || from.isBefore(today.minusDays(29)) || to.isAfter(today)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Choose an ordered range within the last 30 UTC calendar days.");
+        }
+        var counts = new java.util.HashMap<LocalDate, Long>();
+        jdbc.query("select click_day, clicks from daily_click where link_id = ? and click_day between ? and ?",
+                (org.springframework.jdbc.core.RowCallbackHandler) row -> counts.put(
+                        row.getObject(1, LocalDate.class), row.getLong(2)), linkId, from, to);
+        List<DailyClicks> days = from.datesUntil(to.plusDays(1))
+                .map(day -> new DailyClicks(day, counts.getOrDefault(day, 0L))).toList();
+        return new Report(from, to, days.stream().mapToLong(DailyClicks::clicks).sum(), days);
+    }
 
     public List<DailyClicks> recent(long linkId) {
         return jdbc.query("select click_day, clicks from daily_click where link_id = ? and click_day >= ? order by click_day",
