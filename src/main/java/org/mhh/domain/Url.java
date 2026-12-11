@@ -26,4 +26,5 @@ public class Url {
     private ModerationState moderationState;
     @Column(unique = true)
     private String shortCode;
+    private Long workspaceId;
 }

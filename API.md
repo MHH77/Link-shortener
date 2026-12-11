@@ -1,5 +1,25 @@
 # Link shortener
 
+## Owner workspaces
+
+Create a private link directory with `POST /api/v1/workspaces` (no body).
+The 201 response is `{"workspaceKey":"..."}`. Store the key as a secret; there
+is no login or lost-key recovery. Creation shares the per-client write quota
+(429 with Retry-After). Responses must not be cached.
+
+Send `X-Workspace-Key` on `POST /api/v1/urls` to include the new link in
+your directory. Omitting the header still creates a standalone link. An
+invalid key returns 403 without creating a link. Keep the separate
+`X-Management-Token` from creation for edits, analytics and deletion.
+
+With the workspace key, call `GET /api/v1/workspaces/me/links` for up to 50
+entries, newest ID first: `[{"id":12,"shortCode":"@docs","originalUrl":"https://example.org/docs"}]`.
+Pass the last ID as `?beforeId=12` for the next page; an empty array means done.
+`POST /api/v1/workspaces/me/key` returns a replacement key (200), immediately
+revoking the old one. `DELETE /api/v1/workspaces/me` returns 204 and removes
+the directory; existing redirects and their individual management tokens survive.
+These three routes return 403 for missing or invalid keys.
+
 For a separately deployed Angular client, set `APP_CORS_ORIGIN` in production
 to its exact HTTPS origin without a trailing slash. Leaving it empty enables
 same-origin use only. Browser clients can read both `X-Management-Token` and

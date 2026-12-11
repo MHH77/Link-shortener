@@ -8,6 +8,14 @@ import org.springframework.data.jpa.repository.Query;
 import java.util.Optional;
 
 public interface UrlRepository extends JpaRepository<Url, Long> {
+    interface WorkspaceLink {
+        Long getId();
+        String getShortCode();
+        String getOriginalUrl();
+    }
+
+    java.util.List<WorkspaceLink> findByWorkspaceIdAndIdLessThanOrderByIdDesc(
+            long workspaceId, long beforeId, org.springframework.data.domain.Pageable page);
     long countByModerationState(org.mhh.domain.ModerationState state);
     @Modifying
     @Query(value = "insert into reserved_alias(short_code) values (?1)", nativeQuery = true)

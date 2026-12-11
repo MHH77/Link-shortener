@@ -1,0 +1,82 @@
+package org.mhh.service;
+
+import java.nio.charset.StandardCharsets;
+import java.security.*;
+import java.util.*;
+import lombok.RequiredArgsConstructor;
+import org.mhh.domain.OwnerWorkspace;
+import org.mhh.dto.CreateUrlRequest;
+import org.mhh.repository.*;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class WorkspaceService {
+    private final WorkspaceRepository workspaces;
+    private final UrlRepository links;
+    private final UrlService urls;
+    private final SecureRandom random = new SecureRandom();
+
+    public record Credential(String workspaceKey) {}
+
+    public Credential create() {
+        String key = newKey();
+        workspaces.save(new OwnerWorkspace(hash(key)));
+        return new Credential(key);
+    }
+
+    public Credential rotate(String key) {
+        OwnerWorkspace workspace = authenticate(key, true);
+        String replacement = newKey();
+        workspace.rotate(hash(replacement));
+        return new Credential(replacement);
+    }
+
+    public void delete(String key) {
+        workspaces.delete(authenticate(key, true));
+    }
+
+    public UrlService.CreatedLink createLink(String key, CreateUrlRequest request) {
+        OwnerWorkspace workspace = authenticate(key, true);
+        UrlService.CreatedLink created = urls.createUrl(request);
+        created.url().setWorkspaceId(workspace.getId());
+        return created;
+    }
+
+    @Transactional(readOnly = true)
+    public List<UrlRepository.WorkspaceLink> list(String key, long beforeId) {
+        OwnerWorkspace workspace = authenticate(key, false);
+        if (beforeId <= 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "beforeId must be positive");
+        return links.findByWorkspaceIdAndIdLessThanOrderByIdDesc(workspace.getId(), beforeId, PageRequest.of(0, 50));
+    }
+
+    private OwnerWorkspace authenticate(String key, boolean lock) {
+        if (key == null || key.length() != 43) throw forbidden();
+        String digest = hash(key);
+        return (lock ? workspaces.lockByKeyHash(digest) : workspaces.findByKeyHash(digest))
+                .orElseThrow(WorkspaceService::forbidden);
+    }
+
+    private static ResponseStatusException forbidden() {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN, "A valid workspace key is required.");
+    }
+
+    private String newKey() {
+        byte[] bytes = new byte[32];
+        random.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private static String hash(String key) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.US_ASCII)));
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+}

@@ -30,6 +30,7 @@ public class UrlManagementController {
 
     private final UrlService urlService;
     private final UrlMapper urlMapper;
+    private final org.mhh.service.WorkspaceService workspaces;
     private final org.mhh.service.LinkAnalytics analytics;
 
     @GetMapping("/{shortCode}/analytics")
@@ -52,9 +53,11 @@ public class UrlManagementController {
     })
     public ResponseEntity<UrlResponse> createShortUrl(
             @Parameter(description = "The original URL to be shortened", required = true)
-            @Valid @RequestBody CreateUrlRequest request) {
+            @Valid @RequestBody CreateUrlRequest request,
+            @RequestHeader(value = "X-Workspace-Key", required = false) String workspaceKey) {
 
-        UrlService.CreatedLink created = urlService.createUrl(request);
+        UrlService.CreatedLink created = workspaceKey == null ? urlService.createUrl(request)
+                : workspaces.createLink(workspaceKey, request);
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .header("X-Management-Token", created.managementToken())
