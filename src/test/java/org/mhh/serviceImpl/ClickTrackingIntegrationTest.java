@@ -24,11 +24,12 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 @DataJpaTest(showSql = false)
-@Import({UrlServiceImpl.class, ClickTrackingServiceImpl.class})
+@Import({UrlServiceImpl.class, ClickTrackingServiceImpl.class, org.mhh.service.RedirectCache.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class ClickTrackingIntegrationTest {
     @Autowired UrlRepository repository;
     @Autowired UrlService service;
+    @Autowired org.mhh.service.RedirectCache cache;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Test
@@ -53,6 +54,31 @@ class ClickTrackingIntegrationTest {
         } finally {
             workers.shutdownNow();
         }
+    }
+
+    @Test
+    void warmedTargetCannotOverrideCommittedDatabaseState() {
+        Url link = saveLink("warm", null);
+        String code = link.getShortCode();
+        assertEquals(link.getOriginalUrl(), service.getOriginalUrlAndTrackClick(code));
+        assertNotNull(cache.lookup(code));
+        String replacement = "https://example.org/edited";
+        jdbc.update("update url set original_url=? where id=?", replacement, link.getId());
+        assertEquals(replacement, service.getOriginalUrlAndTrackClick(code));
+        jdbc.update("update url set moderation_state='DISABLED' where id=?", link.getId());
+        var gone = assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> service.getOriginalUrlAndTrackClick(code));
+        assertEquals(410, gone.getStatusCode().value());
+        jdbc.update("update url set moderation_state='ACTIVE' where id=?", link.getId());
+        assertEquals(replacement, service.getOriginalUrlAndTrackClick(code));
+        jdbc.update("update url set expiration_date=current_timestamp where id=?", link.getId());
+        assertThrows(LinkExpiredException.class, () -> service.getOriginalUrlAndTrackClick(code));
+        jdbc.update("update url set expiration_date=null where id=?", link.getId());
+        assertEquals(replacement, service.getOriginalUrlAndTrackClick(code));
+        assertEquals(4, service.findByShortCode(code).getClickCount());
+        assertEquals(4L, jdbc.queryForObject("select sum(clicks) from daily_click where link_id=?", Long.class, link.getId()));
+        repository.deleteById(link.getId());
+        assertThrows(UrlNotFoundException.class, () -> service.getOriginalUrlAndTrackClick(code));
     }
 
     @Test

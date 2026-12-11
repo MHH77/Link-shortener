@@ -16,6 +16,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ModerationService {
     private final UrlRepository links;
+    private final RedirectCache redirectCache;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Transactional
@@ -67,6 +68,7 @@ public class ModerationService {
             jdbc.update("insert into moderation_decision(link_id, previous_state, next_state) values (?, ?, ?)",
                     link.getId(), link.getModerationState() == null ? "ACTIVE" : link.getModerationState().name(), next.name());
             link.setModerationState(next);
+            redirectCache.invalidate(code);
             log.info("event=link_reviewed linkId={} state={}", link.getId(), next);
         }
     }

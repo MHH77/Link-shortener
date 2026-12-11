@@ -35,6 +35,7 @@ public class UrlServiceImpl implements UrlService {
 
     private final UrlRepository urlRepository;
     private final ClickTrackingService clickTrackingService;
+    private final org.mhh.service.RedirectCache redirectCache;
 
     @Value("${url-shortener.id-offset}")
     private long idOffset;
@@ -128,9 +129,15 @@ public class UrlServiceImpl implements UrlService {
     @Override
     @Transactional
     public String getOriginalUrlAndTrackClick(String shortCode) {
+        var cached = redirectCache.lookup(shortCode);
+        if (cached != null) {
+            if (clickTrackingService.trackIfCurrent(shortCode, cached)) return cached.destination();
+            redirectCache.invalidate(shortCode);
+        }
         Url url = lockedLink(shortCode);
         requireActive(url);
         clickTrackingService.trackClick(url.getId());
+        redirectCache.remember(shortCode, new org.mhh.service.RedirectCache.Target(url.getId(), url.getOriginalUrl()));
         return url.getOriginalUrl();
     }
 
@@ -183,6 +190,7 @@ public class UrlServiceImpl implements UrlService {
         }
         try {
             Url savedUrl = urlRepository.saveAndFlush(url);
+            redirectCache.invalidate(shortCode);
             log.info("event=link_updated linkId={}", savedUrl.getId());
             return savedUrl;
         } catch (DataIntegrityViolationException ex) {
@@ -196,6 +204,7 @@ public class UrlServiceImpl implements UrlService {
         Url url = lockedLink(shortCode);
         requireOwner(url, token);
         urlRepository.delete(url);
+        redirectCache.invalidate(shortCode);
         log.info("event=link_deleted linkId={}", url.getId());
     }
 

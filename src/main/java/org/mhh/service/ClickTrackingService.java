@@ -6,5 +6,6 @@ package org.mhh.service;
 
 
 public interface ClickTrackingService {
+    boolean trackIfCurrent(String code, RedirectCache.Target target);
     void trackClick(Long urlId);
 }

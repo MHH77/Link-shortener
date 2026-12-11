@@ -1,5 +1,21 @@
 # Single-instance release plan
 
+## December 11 redirect cache
+
+Counted GETs use a local Caffeine cache of link IDs and destinations. Set
+`app.redirect-cache-size` to bound the number of entries (default 10000).
+Entries expire after ten idle minutes. On a hit the lifetime counter update
+also checks the code, destination, current expiration and moderation state
+in the database. If those checks fail the request discards the entry and
+resolves the locked row again. Daily and lifetime counts commit together.
+Edits, deletion and moderation decisions explicitly evict entries; correctness
+does not depend on eviction timing. HEAD continues to read the database.
+
+The packaged file-H2 smoke run (200 requests per workload, concurrency 8)
+recorded zero errors and exact counts: 601.7 requests/s at p95 16.3 ms for
+one link, 654.5 requests/s at p95 19.9 ms for four. These local measurements
+do not establish a production traffic budget.
+
 ## December 11 database gate
 
 Flyway 10.22.0 runs the existing migrations against H2 2.2.224 without the
