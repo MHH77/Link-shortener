@@ -1,5 +1,14 @@
 # Single-instance release plan
 
+## December 11 database gate
+
+Flyway 10.22.0 runs the existing migrations against H2 2.2.224 without the
+compatibility warning. Keep the database engine and published migration
+checksums unchanged. The file-backed regression restores a closed V4 fixture,
+migrates it, validates the history, and reopens it; legacy opt-in baselining
+is tested separately. Before live rollout repeat on a verified snapshot of the
+deployment database, compare known links and counts, and time the restore.
+
 The current deployment target is one application process with persistent H2
 storage. The following are release gates, in dependency order.
 

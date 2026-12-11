@@ -11,6 +11,37 @@ import static org.junit.jupiter.api.Assertions.*;
 class LegacyMigrationTest {
     @TempDir Path directory;
 
+    @Test void restoredVersionFourUpgradesWithoutChangingLinkData() throws Exception {
+        String original = "jdbc:h2:file:" + directory.resolve("original");
+        Flyway.configure().dataSource(original, "sa", "").target("4").load().migrate();
+        try (var db = DriverManager.getConnection(original, "sa", ""); var sql = db.createStatement()) {
+            sql.executeUpdate("insert into url(id, short_code, original_url, click_count, moderation_state, management_token_hash) "
+                    + "values (12,'@fixture','https://example.org/fixture',3000000000,'DISABLED',repeat('a',64))");
+            sql.executeUpdate("insert into daily_click values (12,current_date,3)");
+            sql.executeUpdate("insert into reserved_alias values ('@fixture')");
+        }
+        java.nio.file.Files.copy(directory.resolve("original.mv.db"), directory.resolve("restore.mv.db"));
+        String restored = "jdbc:h2:file:" + directory.resolve("restore") + ";IFEXISTS=TRUE";
+        var migration = Flyway.configure().dataSource(restored, "sa", "").load();
+        assertEquals(1, migration.migrate().migrationsExecuted);
+        migration.validate();
+        assertEquals(0, Flyway.configure().dataSource(restored, "sa", "").load().migrate().migrationsExecuted);
+        try (var db = DriverManager.getConnection(restored, "sa", ""); var sql = db.createStatement()) {
+            try (var rows = sql.executeQuery("select u.*, d.clicks from url u join daily_click d on d.link_id=u.id "
+                    + "join reserved_alias a on a.short_code=u.short_code where u.id=12")) {
+                assertTrue(rows.next());
+                assertEquals(3000000000L, rows.getLong("click_count"));
+                assertEquals(3, rows.getLong("clicks"));
+                assertEquals("a".repeat(64), rows.getString("management_token_hash"));
+                assertEquals("DISABLED", rows.getString("moderation_state"));
+                assertNull(rows.getObject("workspace_id"));
+            }
+            assertEquals("23506", assertThrows(java.sql.SQLException.class,
+                    () -> sql.executeUpdate("update url set workspace_id=999 where id=12")).getSQLState());
+        }
+        assertEquals("4", Flyway.configure().dataSource(original, "sa", "").load().info().current().getVersion().getVersion());
+    }
+
     @Test void requiresOptInAndPreservesExistingLinksAcrossRestarts() throws Exception {
         String url = "jdbc:h2:file:" + directory.resolve("legacy");
         try (var db = DriverManager.getConnection(url, "sa", ""); var sql = db.createStatement()) {
