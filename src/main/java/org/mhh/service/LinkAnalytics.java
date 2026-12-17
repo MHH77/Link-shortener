@@ -17,6 +17,20 @@ public class LinkAnalytics {
     public record Report(LocalDate from, LocalDate to, long totalClicks, List<DailyClicks> days) {}
 
     public Report report(long linkId, LocalDate from, LocalDate to) {
+        return queryReport("select click_day, clicks from daily_click where link_id = ? and click_day between ? and ?",
+                linkId, from, to);
+    }
+
+    public Report workspaceReport(long workspaceId, LocalDate from, LocalDate to) {
+        return queryReport("""
+                select d.click_day, sum(d.clicks)
+                from url u join daily_click d on d.link_id = u.id
+                where u.workspace_id = ? and d.click_day between ? and ?
+                group by d.click_day
+                """, workspaceId, from, to);
+    }
+
+    private Report queryReport(String sql, long scopeId, LocalDate from, LocalDate to) {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         if (from.isAfter(to) || from.isBefore(today.minusDays(29)) || to.isAfter(today)) {
             throw new org.springframework.web.server.ResponseStatusException(
@@ -24,9 +38,9 @@ public class LinkAnalytics {
                     "Choose an ordered range within the last 30 UTC calendar days.");
         }
         var counts = new java.util.HashMap<LocalDate, Long>();
-        jdbc.query("select click_day, clicks from daily_click where link_id = ? and click_day between ? and ?",
+        jdbc.query(sql,
                 (org.springframework.jdbc.core.RowCallbackHandler) row -> counts.put(
-                        row.getObject(1, LocalDate.class), row.getLong(2)), linkId, from, to);
+                        row.getObject(1, LocalDate.class), row.getLong(2)), scopeId, from, to);
         List<DailyClicks> days = from.datesUntil(to.plusDays(1))
                 .map(day -> new DailyClicks(day, counts.getOrDefault(day, 0L))).toList();
         return new Report(from, to, days.stream().mapToLong(DailyClicks::clicks).sum(), days);

@@ -50,6 +50,31 @@ class WorkspaceApiTest {
         api.perform(put(path).header(KEY, other).header(owner, token)).andExpect(status().isNoContent());
     }
 
+    @Test void reportAggregatesOnlyCurrentMembersAcrossUtcDays() throws Exception {
+        String key = newWorkspace(), other = newWorkspace();
+        String report = ROOT + "/me/analytics/report";
+        var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+        String range = "?from=" + today.minusDays(1) + "&to=" + today;
+        api.perform(get(report + range)).andExpect(status().isForbidden());
+        api.perform(get(report + "?from=" + today.minusDays(30) + "&to=" + today).header(KEY, key))
+                .andExpect(status().isBadRequest());
+        String token = null;
+        for (String alias : java.util.List.of("outside", "first", "second")) {
+            token = createStandalone(alias);
+            api.perform(get("/@" + alias)).andExpect(status().isFound());
+            api.perform(put(ROOT + "/me/links/@" + alias).header(KEY, alias.equals("outside") ? other : key)
+                    .header("X-Management-Token", token)).andExpect(status().isNoContent());
+        }
+        api.perform(get(report + range).header(KEY, key)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.totalClicks").value(2))
+                .andExpect(jsonPath("$.days[0].clicks").value(0))
+                .andExpect(jsonPath("$.days[1].clicks").value(2));
+        api.perform(delete(ROOT + "/me/links/@second").header(KEY, key).header("X-Management-Token", token))
+                .andExpect(status().isNoContent());
+        api.perform(get(report + range).header(KEY, key)).andExpect(jsonPath("$.totalClicks").value(1));
+    }
+
     @Test void directoryIsPrivateAndIndependentOfLinkLifetime() throws Exception {
         String key = newWorkspace(), other = newWorkspace();
         String directory = ROOT + "/me/links";

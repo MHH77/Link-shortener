@@ -1,6 +1,8 @@
 package org.mhh.controller;
 
 import java.util.List;
+import java.time.LocalDate;
+import org.mhh.service.LinkAnalytics;
 import lombok.RequiredArgsConstructor;
 import org.mhh.repository.UrlRepository.WorkspaceLink;
 import org.mhh.service.WorkspaceService;
@@ -44,6 +46,12 @@ public class WorkspaceController {
                        @RequestHeader(value = "X-Management-Token", required = false) String token,
                        @PathVariable String code) {
         service.detach(key, code, token);
+    }
+
+    @GetMapping("/me/analytics/report")
+    public LinkAnalytics.Report report(@RequestHeader(value = "X-Workspace-Key", required = false) String key,
+                                       @RequestParam LocalDate from, @RequestParam LocalDate to) {
+        return service.report(key, from, to);
     }
 
     @GetMapping("/me/links")

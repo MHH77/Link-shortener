@@ -14,6 +14,13 @@ The total covers the selected dates. Days without visits appear with zero.
 Invalid ranges or malformed dates return 400; invalid ownership returns 403;
 unknown codes return 404. The existing sparse daily analytics endpoint remains available.
 
+For the same response across all current workspace links, call
+`GET /api/v1/workspaces/me/analytics/report?from=2026-12-10&to=2026-12-11`
+with only `X-Workspace-Key` (403 if missing or invalid). The same UTC date
+limits apply. Empty directories return zeroes. Adding a link includes its
+retained clicks even before attachment; removing it excludes its entire history.
+Anyone holding the workspace key can read these aggregate totals.
+
 ## Owner workspaces
 
 Create a private link directory with `POST /api/v1/workspaces` (no body).

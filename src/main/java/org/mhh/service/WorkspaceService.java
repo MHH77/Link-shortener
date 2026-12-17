@@ -2,6 +2,7 @@ package org.mhh.service;
 
 import java.nio.charset.StandardCharsets;
 import java.security.*;
+import java.time.LocalDate;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.mhh.domain.OwnerWorkspace;
@@ -20,6 +21,7 @@ public class WorkspaceService {
     private final WorkspaceRepository workspaces;
     private final UrlRepository links;
     private final UrlService urls;
+    private final LinkAnalytics analytics;
     private final SecureRandom random = new SecureRandom();
 
     public record Credential(String workspaceKey) {}
@@ -70,6 +72,11 @@ public class WorkspaceService {
         OwnerWorkspace workspace = authenticate(key, false);
         if (beforeId <= 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "beforeId must be positive");
         return links.findByWorkspaceIdAndIdLessThanOrderByIdDesc(workspace.getId(), beforeId, PageRequest.of(0, 50));
+    }
+
+    @Transactional(readOnly = true)
+    public LinkAnalytics.Report report(String key, LocalDate from, LocalDate to) {
+        return analytics.workspaceReport(authenticate(key, false).getId(), from, to);
     }
 
     private OwnerWorkspace authenticate(String key, boolean lock) {
