@@ -208,6 +208,14 @@ public class UrlServiceImpl implements UrlService {
         log.info("event=link_deleted linkId={}", url.getId());
     }
 
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Url lockOwnedLink(String shortCode, String token) {
+        Url link = lockedLink(shortCode);
+        requireOwner(link, token);
+        return link;
+    }
+
     private static void requireOwner(Url url, String token) {
         if (token == null || url.getManagementTokenHash() == null || !MessageDigest.isEqual(
                 hashToken(token).getBytes(StandardCharsets.US_ASCII),

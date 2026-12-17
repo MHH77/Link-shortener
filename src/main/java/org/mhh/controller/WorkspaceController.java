@@ -30,6 +30,22 @@ public class WorkspaceController {
         service.delete(key);
     }
 
+    @PutMapping("/me/links/{code}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void attach(@RequestHeader(value = "X-Workspace-Key", required = false) String key,
+                       @RequestHeader(value = "X-Management-Token", required = false) String token,
+                       @PathVariable String code) {
+        service.attach(key, code, token);
+    }
+
+    @DeleteMapping("/me/links/{code}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void detach(@RequestHeader(value = "X-Workspace-Key", required = false) String key,
+                       @RequestHeader(value = "X-Management-Token", required = false) String token,
+                       @PathVariable String code) {
+        service.detach(key, code, token);
+    }
+
     @GetMapping("/me/links")
     public List<WorkspaceLink> list(@RequestHeader(value = "X-Workspace-Key", required = false) String key,
                                     @RequestParam(defaultValue = "9223372036854775807") long beforeId) {

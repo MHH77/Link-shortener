@@ -8,6 +8,8 @@ import org.mhh.dto.UpdateUrlRequest;
 public interface UrlService {
     Url findOwnedLink(String shortCode, String token);
 
+    Url lockOwnedLink(String shortCode, String token);
+
     String rotateToken(String shortCode, String token);
 
     record CreatedLink(Url url, String managementToken) {}

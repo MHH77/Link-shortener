@@ -48,6 +48,23 @@ public class WorkspaceService {
         return created;
     }
 
+    public void attach(String key, String code, String token) {
+        var workspace = authenticate(key, true);
+        var link = urls.lockOwnedLink(code, token);
+        if (link.getWorkspaceId() != null && !workspace.getId().equals(link.getWorkspaceId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Detach the link from its current workspace first.");
+        }
+        link.setWorkspaceId(workspace.getId());
+    }
+
+    public void detach(String key, String code, String token) {
+        var workspace = authenticate(key, true);
+        var link = urls.lockOwnedLink(code, token);
+        if (workspace.getId().equals(link.getWorkspaceId())) {
+            link.setWorkspaceId(null);
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<UrlRepository.WorkspaceLink> list(String key, long beforeId) {
         OwnerWorkspace workspace = authenticate(key, false);

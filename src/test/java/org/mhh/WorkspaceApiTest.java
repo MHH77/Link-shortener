@@ -22,6 +22,34 @@ class WorkspaceApiTest {
                 .andReturn().getResponse().getContentAsString()).get("workspaceKey").asText();
     }
 
+    private String createStandalone(String alias) throws Exception {
+        String body = json.writeValueAsString(java.util.Map.of("alias", alias,
+                "originalUrl", "https://example.org/" + alias));
+        return api.perform(post("/api/v1/urls").contentType("application/json").content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader("X-Management-Token");
+    }
+
+    @Test void membershipRequiresBothSecretsAndCannotStealLinks() throws Exception {
+        String key = newWorkspace(), other = newWorkspace(), token = createStandalone("manual");
+        String directory = ROOT + "/me/links", path = directory + "/@manual";
+        String owner = "X-Management-Token";
+        api.perform(put(path).header(KEY, key)).andExpect(status().isForbidden());
+        api.perform(put(path).header(owner, token)).andExpect(status().isForbidden());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            api.perform(put(path).header(KEY, key).header(owner, token)).andExpect(status().isNoContent());
+        }
+        api.perform(delete(path).header(KEY, key).header(owner, "bad")).andExpect(status().isForbidden());
+        api.perform(delete(path).header(KEY, other).header(owner, token)).andExpect(status().isNoContent());
+        api.perform(put(path).header(KEY, other).header(owner, token)).andExpect(status().isConflict());
+        api.perform(get(directory).header(KEY, key)).andExpect(jsonPath("$[0].shortCode").value("@manual"));
+        for (int attempt = 0; attempt < 2; attempt++) {
+            api.perform(delete(path).header(KEY, key).header(owner, token)).andExpect(status().isNoContent());
+        }
+        api.perform(get(directory).header(KEY, key)).andExpect(content().json("[]", true));
+        api.perform(get("/@manual")).andExpect(redirectedUrl("https://example.org/manual"));
+        api.perform(put(path).header(KEY, other).header(owner, token)).andExpect(status().isNoContent());
+    }
+
     @Test void directoryIsPrivateAndIndependentOfLinkLifetime() throws Exception {
         String key = newWorkspace(), other = newWorkspace();
         String directory = ROOT + "/me/links";

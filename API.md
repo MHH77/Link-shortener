@@ -34,6 +34,16 @@ revoking the old one. `DELETE /api/v1/workspaces/me` returns 204 and removes
 the directory; existing redirects and their individual management tokens survive.
 These three routes return 403 for missing or invalid keys.
 
+### Existing links
+
+Send both `X-Workspace-Key` and `X-Management-Token`, with no body, to
+`/api/v1/workspaces/me/links/{code}` (for example, `/api/v1/workspaces/me/links/@docs`).
+Use PUT to add an existing link or DELETE to remove it from this directory.
+Both return 204, including retries. DELETE leaves other directories, redirects,
+click history and management tokens intact. PUT returns 409 if another directory
+owns the membership; detach there first. Invalid credentials return 403;
+an unknown code with a valid workspace key returns 404.
+
 For a separately deployed Angular client, set `APP_CORS_ORIGIN` in production
 to its exact HTTPS origin without a trailing slash. Leaving it empty enables
 same-origin use only. Browser clients can read both `X-Management-Token` and
