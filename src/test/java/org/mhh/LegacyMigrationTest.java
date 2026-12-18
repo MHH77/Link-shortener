@@ -23,7 +23,7 @@ class LegacyMigrationTest {
         java.nio.file.Files.copy(directory.resolve("original.mv.db"), directory.resolve("restore.mv.db"));
         String restored = "jdbc:h2:file:" + directory.resolve("restore") + ";IFEXISTS=TRUE";
         var migration = Flyway.configure().dataSource(restored, "sa", "").load();
-        assertEquals(1, migration.migrate().migrationsExecuted);
+        assertEquals(2, migration.migrate().migrationsExecuted);
         migration.validate();
         assertEquals(0, Flyway.configure().dataSource(restored, "sa", "").load().migrate().migrationsExecuted);
         try (var db = DriverManager.getConnection(restored, "sa", ""); var sql = db.createStatement()) {

@@ -22,6 +22,36 @@ class WorkspaceApiTest {
                 .andReturn().getResponse().getContentAsString()).get("workspaceKey").asText();
     }
 
+    private static final String ACCESS = ROOT + "/me/analytics-key";
+
+    private String issueReader(String owner) throws Exception {
+        return json.readTree(api.perform(post(ACCESS).header(KEY, owner)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andReturn().getResponse().getContentAsString()).get("analyticsKey").asText();
+    }
+
+    @Test void analyticsAccessIsReadOnlyAndRevocable() throws Exception {
+        String owner = newWorkspace();
+        var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+        String report = ROOT + "/me/analytics/report?from=" + today + "&to=" + today;
+        api.perform(get(ACCESS).header(KEY, owner)).andExpect(jsonPath("$.enabled").value(false));
+        String reader = issueReader(owner);
+        api.perform(get(ACCESS).header(KEY, owner)).andExpect(content().json("{\"enabled\":true}", true));
+        api.perform(get(report).header(KEY, reader)).andExpect(status().isOk());
+        api.perform(get(ROOT + "/me/links").header(KEY, reader)).andExpect(status().isForbidden());
+        api.perform(post(ACCESS).header(KEY, reader)).andExpect(status().isForbidden());
+        api.perform(delete(ROOT + "/me").header(KEY, reader)).andExpect(status().isForbidden());
+        String next = issueReader(owner);
+        api.perform(get(report).header(KEY, reader)).andExpect(status().isForbidden());
+        api.perform(get(report).header(KEY, next)).andExpect(status().isOk());
+        api.perform(delete(ACCESS).header(KEY, owner)).andExpect(status().isNoContent());
+        api.perform(delete(ACCESS).header(KEY, owner)).andExpect(status().isNoContent());
+        api.perform(get(report).header(KEY, next)).andExpect(status().isForbidden());
+        String last = issueReader(owner);
+        api.perform(post(ROOT + "/me/key").header(KEY, owner)).andExpect(status().isOk());
+        api.perform(get(report).header(KEY, last)).andExpect(status().isForbidden());
+    }
+
     private String createStandalone(String alias) throws Exception {
         String body = json.writeValueAsString(java.util.Map.of("alias", alias,
                 "originalUrl", "https://example.org/" + alias));

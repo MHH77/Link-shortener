@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.*;
 
 public interface WorkspaceRepository extends JpaRepository<OwnerWorkspace, Long> {
     Optional<OwnerWorkspace> findByKeyHash(String hash);
+    Optional<OwnerWorkspace> findByAnalyticsKeyHash(String hash);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select w from OwnerWorkspace w where w.keyHash = ?1")

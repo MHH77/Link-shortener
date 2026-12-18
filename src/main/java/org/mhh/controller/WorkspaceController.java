@@ -48,6 +48,24 @@ public class WorkspaceController {
         service.detach(key, code, token);
     }
 
+    @GetMapping("/me/analytics-key")
+    public WorkspaceService.AnalyticsAccess analyticsAccess(
+            @RequestHeader(value = "X-Workspace-Key", required = false) String key) {
+        return service.analyticsAccess(key);
+    }
+
+    @PostMapping("/me/analytics-key")
+    public WorkspaceService.AnalyticsCredential issueAnalyticsKey(
+            @RequestHeader(value = "X-Workspace-Key", required = false) String key) {
+        return service.issueAnalyticsKey(key);
+    }
+
+    @DeleteMapping("/me/analytics-key")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void revokeAnalyticsKey(@RequestHeader(value = "X-Workspace-Key", required = false) String key) {
+        service.revokeAnalyticsKey(key);
+    }
+
     @GetMapping("/me/analytics/report")
     public LinkAnalytics.Report report(@RequestHeader(value = "X-Workspace-Key", required = false) String key,
                                        @RequestParam LocalDate from, @RequestParam LocalDate to) {

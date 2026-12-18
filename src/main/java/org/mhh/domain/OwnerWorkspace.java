@@ -12,6 +12,9 @@ public class OwnerWorkspace {
     @Column(nullable = false, unique = true, length = 64)
     private String keyHash;
 
+    @Column(unique = true, length = 64)
+    private String analyticsKeyHash;
+
     protected OwnerWorkspace() {}
 
     public OwnerWorkspace(String keyHash) {
@@ -20,5 +23,14 @@ public class OwnerWorkspace {
 
     public void rotate(String hash) {
         this.keyHash = hash;
+        revokeAnalyticsKey();
+    }
+
+    public void rotateAnalyticsKey(String hash) {
+        analyticsKeyHash = hash;
+    }
+
+    public void revokeAnalyticsKey() {
+        analyticsKeyHash = null;
     }
 }

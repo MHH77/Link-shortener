@@ -25,6 +25,25 @@ public class WorkspaceService {
     private final SecureRandom random = new SecureRandom();
 
     public record Credential(String workspaceKey) {}
+    public record AnalyticsCredential(String analyticsKey) {}
+    public record AnalyticsAccess(boolean enabled) {}
+    private static final String ANALYTICS_PREFIX = "read_";
+
+    @Transactional(readOnly = true)
+    public AnalyticsAccess analyticsAccess(String key) {
+        return new AnalyticsAccess(authenticate(key, false).getAnalyticsKeyHash() != null);
+    }
+
+    public AnalyticsCredential issueAnalyticsKey(String key) {
+        OwnerWorkspace workspace = authenticate(key, true);
+        String replacement = ANALYTICS_PREFIX + newKey();
+        workspace.rotateAnalyticsKey(hash(replacement));
+        return new AnalyticsCredential(replacement);
+    }
+
+    public void revokeAnalyticsKey(String key) {
+        authenticate(key, true).revokeAnalyticsKey();
+    }
 
     public Credential create() {
         String key = newKey();
@@ -76,7 +95,14 @@ public class WorkspaceService {
 
     @Transactional(readOnly = true)
     public LinkAnalytics.Report report(String key, LocalDate from, LocalDate to) {
-        return analytics.workspaceReport(authenticate(key, false).getId(), from, to);
+        return analytics.workspaceReport(analyticsWorkspaceId(key), from, to);
+    }
+
+    private long analyticsWorkspaceId(String key) {
+        if (key != null && key.startsWith(ANALYTICS_PREFIX) && key.length() == ANALYTICS_PREFIX.length() + 43) {
+            return workspaces.findByAnalyticsKeyHash(hash(key)).orElseThrow(WorkspaceService::forbidden).getId();
+        }
+        return authenticate(key, false).getId();
     }
 
     private OwnerWorkspace authenticate(String key, boolean lock) {

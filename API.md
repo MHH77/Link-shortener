@@ -21,6 +21,22 @@ limits apply. Empty directories return zeroes. Adding a link includes its
 retained clicks even before attachment; removing it excludes its entire history.
 Anyone holding the workspace key can read these aggregate totals.
 
+## Read-only workspace analytics
+
+Use the **owner** `X-Workspace-Key` at `/api/v1/workspaces/me/analytics-key`:
+
+| Method | Result |
+| --- | --- |
+| GET | 200 `{"enabled":false}` until a key is issued. Never returns a secret. |
+| POST | 200 `{"analyticsKey":"read_..."}` shown once. Replaces any previous analytics key. |
+| DELETE | 204 even if already revoked. |
+
+Send the returned analytics key instead of the owner key in `X-Workspace-Key`
+on workspace analytics GET requests. Treat it as a secret. It cannot list
+destinations, create or manage links, or administer the workspace. Missing,
+invalid or insufficient credentials return 403. Owner key rotation and workspace
+deletion also revoke analytics access. Existing workspaces start with sharing off.
+
 ## Owner workspaces
 
 Create a private link directory with `POST /api/v1/workspaces` (no body).
