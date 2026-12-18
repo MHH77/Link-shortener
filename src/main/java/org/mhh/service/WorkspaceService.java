@@ -98,6 +98,11 @@ public class WorkspaceService {
         return analytics.workspaceReport(analyticsWorkspaceId(key), from, to);
     }
 
+    @Transactional(readOnly = true)
+    public List<LinkAnalytics.RankedLink> topLinks(String key, LocalDate from, LocalDate to, int limit) {
+        return analytics.topLinks(analyticsWorkspaceId(key), from, to, limit);
+    }
+
     private long analyticsWorkspaceId(String key) {
         if (key != null && key.startsWith(ANALYTICS_PREFIX) && key.length() == ANALYTICS_PREFIX.length() + 43) {
             return workspaces.findByAnalyticsKeyHash(hash(key)).orElseThrow(WorkspaceService::forbidden).getId();

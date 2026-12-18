@@ -21,6 +21,18 @@ limits apply. Empty directories return zeroes. Adding a link includes its
 retained clicks even before attachment; removing it excludes its entire history.
 Anyone holding the workspace key can read these aggregate totals.
 
+### Top links
+
+`GET /api/v1/workspaces/me/analytics/top-links?from=2026-12-10&to=2026-12-11&limit=10`
+accepts an owner or analytics key in `X-Workspace-Key` (403 otherwise).
+Use the same inclusive UTC dates and current membership rules as the workspace
+report. Invalid dates or a limit outside 1–50 return 400. The default is 10.
+
+Example 200: `[{"shortCode":"@docs","clicks":12},{"shortCode":"abc","clicks":4}]`.
+Only links visited in the selected period appear, highest count first, then
+short code ascending for ties. No visits returns `[]`. Sharing analytics
+therefore exposes visited short codes, which readers can follow like any visitor.
+
 ## Read-only workspace analytics
 
 Use the **owner** `X-Workspace-Key` at `/api/v1/workspaces/me/analytics-key`:

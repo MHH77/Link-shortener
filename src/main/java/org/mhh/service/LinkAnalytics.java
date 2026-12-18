@@ -30,13 +30,36 @@ public class LinkAnalytics {
                 """, workspaceId, from, to);
     }
 
-    private Report queryReport(String sql, long scopeId, LocalDate from, LocalDate to) {
+    public record RankedLink(String shortCode, long clicks) {}
+
+    public List<RankedLink> topLinks(long workspaceId, LocalDate from, LocalDate to, int limit) {
+        validateRange(from, to);
+        if (limit < 1 || limit > 50) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "limit must be between 1 and 50.");
+        }
+        return jdbc.query("""
+                select u.short_code, sum(d.clicks) as total
+                from url u join daily_click d on d.link_id = u.id
+                where u.workspace_id = ? and d.click_day between ? and ?
+                group by u.short_code
+                order by total desc, u.short_code asc
+                limit ?
+                """, (row, index) -> new RankedLink(row.getString(1), row.getLong(2)),
+                workspaceId, from, to, limit);
+    }
+
+    private static void validateRange(LocalDate from, LocalDate to) {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         if (from.isAfter(to) || from.isBefore(today.minusDays(29)) || to.isAfter(today)) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.BAD_REQUEST,
                     "Choose an ordered range within the last 30 UTC calendar days.");
         }
+    }
+
+    private Report queryReport(String sql, long scopeId, LocalDate from, LocalDate to) {
+        validateRange(from, to);
         var counts = new java.util.HashMap<LocalDate, Long>();
         jdbc.query(sql,
                 (org.springframework.jdbc.core.RowCallbackHandler) row -> counts.put(

@@ -80,6 +80,39 @@ class WorkspaceApiTest {
         api.perform(put(path).header(KEY, other).header(owner, token)).andExpect(status().isNoContent());
     }
 
+    @Test void ranksOnlyVisitedMembersAndBreaksTiesByCode() throws Exception {
+        String owner = newWorkspace(), reader = issueReader(owner), other = newWorkspace();
+        var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+        String path = ROOT + "/me/analytics/top-links";
+        String range = path + "?from=" + today + "&to=" + today;
+        api.perform(get(range)).andExpect(status().isForbidden());
+        api.perform(get(range).header(KEY, reader)).andExpect(content().json("[]", true));
+        for (int limit : new int[]{0, 51}) {
+            api.perform(get(range).header(KEY, owner).param("limit", Integer.toString(limit)))
+                    .andExpect(status().isBadRequest());
+        }
+        api.perform(get(path).header(KEY, reader).param("from", today.minusDays(30).toString())
+                .param("to", today.toString())).andExpect(status().isBadRequest());
+        for (String alias : java.util.List.of("zulu", "beta", "alpha", "quiet", "foreign")) {
+            String token = createStandalone(alias);
+            api.perform(put(ROOT + "/me/links/@" + alias).header(KEY, alias.equals("foreign") ? other : owner)
+                    .header("X-Management-Token", token)).andExpect(status().isNoContent());
+            if (!alias.equals("quiet")) api.perform(get("/@" + alias)).andExpect(status().isFound());
+        }
+        api.perform(get("/@zulu")).andExpect(status().isFound());
+        api.perform(get(range).header(KEY, reader)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().json("""
+                        [{"shortCode":"@zulu","clicks":2},{"shortCode":"@alpha","clicks":1},
+                         {"shortCode":"@beta","clicks":1}]
+                        """, true));
+        api.perform(get(range).header(KEY, owner).param("limit", "1"))
+                .andExpect(content().json("[{\"shortCode\":\"@zulu\",\"clicks\":2}]", true));
+        String yesterday = today.minusDays(1).toString();
+        api.perform(get(path).header(KEY, reader).param("from", yesterday).param("to", yesterday))
+                .andExpect(content().json("[]", true));
+    }
+
     @Test void reportAggregatesOnlyCurrentMembersAcrossUtcDays() throws Exception {
         String key = newWorkspace(), other = newWorkspace();
         String report = ROOT + "/me/analytics/report";

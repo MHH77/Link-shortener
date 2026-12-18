@@ -66,6 +66,14 @@ public class WorkspaceController {
         service.revokeAnalyticsKey(key);
     }
 
+    @GetMapping("/me/analytics/top-links")
+    public List<LinkAnalytics.RankedLink> topLinks(
+            @RequestHeader(value = "X-Workspace-Key", required = false) String key,
+            @RequestParam LocalDate from, @RequestParam LocalDate to,
+            @RequestParam(defaultValue = "10") int limit) {
+        return service.topLinks(key, from, to, limit);
+    }
+
     @GetMapping("/me/analytics/report")
     public LinkAnalytics.Report report(@RequestHeader(value = "X-Workspace-Key", required = false) String key,
                                        @RequestParam LocalDate from, @RequestParam LocalDate to) {
