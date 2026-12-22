@@ -36,6 +36,10 @@ public class WorkspaceService {
 
     public AnalyticsCredential issueAnalyticsKey(String key) {
         OwnerWorkspace workspace = authenticate(key, true);
+        return issueAnalyticsKey(workspace);
+    }
+
+    AnalyticsCredential issueAnalyticsKey(OwnerWorkspace workspace) {
         String replacement = ANALYTICS_PREFIX + newKey();
         workspace.rotateAnalyticsKey(hash(replacement));
         return new AnalyticsCredential(replacement);
@@ -52,7 +56,10 @@ public class WorkspaceService {
     }
 
     public Credential rotate(String key) {
-        OwnerWorkspace workspace = authenticate(key, true);
+        return rotate(authenticate(key, true));
+    }
+
+    Credential rotate(OwnerWorkspace workspace) {
         String replacement = newKey();
         workspace.rotate(hash(replacement));
         return new Credential(replacement);
@@ -63,7 +70,10 @@ public class WorkspaceService {
     }
 
     public UrlService.CreatedLink createLink(String key, CreateUrlRequest request) {
-        OwnerWorkspace workspace = authenticate(key, true);
+        return createLink(authenticate(key, true), request);
+    }
+
+    UrlService.CreatedLink createLink(OwnerWorkspace workspace, CreateUrlRequest request) {
         UrlService.CreatedLink created = urls.createUrl(request);
         created.url().setWorkspaceId(workspace.getId());
         return created;
@@ -88,7 +98,10 @@ public class WorkspaceService {
 
     @Transactional(readOnly = true)
     public List<UrlRepository.WorkspaceLink> list(String key, long beforeId) {
-        OwnerWorkspace workspace = authenticate(key, false);
+        return list(authenticate(key, false), beforeId);
+    }
+
+    List<UrlRepository.WorkspaceLink> list(OwnerWorkspace workspace, long beforeId) {
         if (beforeId <= 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "beforeId must be positive");
         return links.findByWorkspaceIdAndIdLessThanOrderByIdDesc(workspace.getId(), beforeId, PageRequest.of(0, 50));
     }
@@ -110,15 +123,15 @@ public class WorkspaceService {
         return authenticate(key, false).getId();
     }
 
-    private OwnerWorkspace authenticate(String key, boolean lock) {
+    OwnerWorkspace authenticate(String key, boolean lock) {
         if (key == null || key.length() != 43) throw forbidden();
         String digest = hash(key);
         return (lock ? workspaces.lockByKeyHash(digest) : workspaces.findByKeyHash(digest))
                 .orElseThrow(WorkspaceService::forbidden);
     }
 
-    private static ResponseStatusException forbidden() {
-        return new ResponseStatusException(HttpStatus.FORBIDDEN, "A valid workspace key is required.");
+    private static org.mhh.auth.ApiFailure forbidden() {
+        return new org.mhh.auth.ApiFailure(403, "INVALID_WORKSPACE_CREDENTIALS");
     }
 
     private String newKey() {

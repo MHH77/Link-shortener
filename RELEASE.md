@@ -158,6 +158,11 @@ to start until an operator approves adoption:
 
 ## Production configuration
 
+Before upgrading, back up the closed H2 database. V7 creates accounts and sessions;
+V8 preserves existing workspace keys and leaves ownership unclaimed. Follow
+[the account setup guide](ANGULAR.md) for mandatory `JWT_SECRET`, secure cookies,
+first administrator provisioning, session cleanup and the tenant handoff.
+
 Set `SPRING_PROFILES_ACTIVE=prod`, `APP_BASE_URL` (HTTPS origin, no trailing slash),
 `LINK_DATABASE_URL` (a persistent file H2 JDBC URL), `LINK_DATABASE_PASSWORD`,
 and a random `MODERATOR_TOKEN` of at least 32 characters in the service environment.

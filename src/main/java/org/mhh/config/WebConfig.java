@@ -28,7 +28,9 @@ public class WebConfig implements WebMvcConfigurer {
                 return true;
             }
         }).addPathPatterns("/api/v1/**", "/{code}");
-        registry.addInterceptor(writeQuota).addPathPatterns("/api/v1/urls", "/api/v1/urls/*/reports", "/api/v1/workspaces");
+        registry.addInterceptor(new CredentialPolicy()).addPathPatterns("/api/v1/**");
+        registry.addInterceptor(writeQuota).addPathPatterns("/api/v1/urls", "/api/v1/urls/*/reports", "/api/v1/workspaces",
+                "/api/v1/workspaces/claim", "/api/v1/workspaces/*/links");
         registry.addInterceptor(new WriteQuota(authLimit)).addPathPatterns("/api/v1/auth/**", "/api/v1/users/me/password");
     }
 

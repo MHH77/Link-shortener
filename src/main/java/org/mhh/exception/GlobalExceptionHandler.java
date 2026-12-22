@@ -11,6 +11,19 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> status(org.springframework.web.server.ResponseStatusException ex, WebRequest request) {
+        int status = ex.getStatusCode().value();
+        String code = switch (status) {
+            case 400 -> "VALIDATION_FAILED";
+            case 403 -> "ACCESS_DENIED";
+            case 409 -> "CONFLICT";
+            default -> HttpStatus.valueOf(status).name();
+        };
+        var error = new org.mhh.auth.ApiFailure(status, code).body(request.getDescription(false).replace("uri=", ""));
+        if (ex.getReason() != null) error.setMessage(ex.getReason());
+        return ResponseEntity.status(status).body(error);
+    }
     @ExceptionHandler(org.mhh.auth.ApiFailure.class)
     public ResponseEntity<ErrorResponse> failure(org.mhh.auth.ApiFailure ex, WebRequest request) {
         return ResponseEntity.status(ex.getStatus()).body(ex.body(request.getDescription(false).replace("uri=", "")));

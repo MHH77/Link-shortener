@@ -68,9 +68,12 @@ class SecurityConfig {
                                 List.of(new SimpleGrantedAuthority("ROLE_" + token.getClaimAsString("role")))))))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/workspaces").permitAll()
+                        .requestMatchers("/api/v1/workspaces/me", "/api/v1/workspaces/me/**").permitAll()
+                        .requestMatchers("/api/v1/workspaces", "/api/v1/workspaces/**").hasAnyRole("USER","ADMIN")
                         .requestMatchers("/api/v1/users/**", "/api/v1/auth/logout-all").hasAnyRole("USER","ADMIN")
                         .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/logout",
-                                "/api/v1/auth/refresh", "/api/v1/urls/**", "/api/v1/workspaces/**",
+                                "/api/v1/auth/refresh", "/api/v1/urls/**",
                                 "/api/v1/moderation/**", "/", "/*", "/site/**", "/swagger-ui/**",
                                 "/v3/api-docs/**", "/actuator/health/**", "/actuator/metrics/**").permitAll()
                         .anyRequest().denyAll()).build();

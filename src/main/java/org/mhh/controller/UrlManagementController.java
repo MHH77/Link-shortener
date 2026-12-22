@@ -86,8 +86,9 @@ public class UrlManagementController {
             @PathVariable String shortCode) {
 
         Url url = urlService.findByShortCode(shortCode);
-
-        return ResponseEntity.ok(buildUrlResponse(url));
+        UrlResponse details = buildUrlResponse(url);
+        if (url.getWorkspaceId() != null) details.setClickCount(null);
+        return ResponseEntity.ok(details);
     }
 
     @PostMapping("/{shortCode}/management-token")

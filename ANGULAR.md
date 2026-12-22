@@ -23,6 +23,17 @@ on 429. Do not refresh on these errors.
 
 ## Operator settings
 
+For workspace selection use GET /api/v1/workspaces with bearer. Create with POST
+and {"name":"Campaign"} or claim with POST /api/v1/workspaces/claim plus the full
+X-Workspace-Key. Keep the selected numeric ID per account; clear it on logout.
+Use /api/v1/workspaces/{id}/links and /analytics/... under that ID. Never infer a
+default, even for one workspace. On 404 refresh the list. Use a separate interceptor
+policy for /workspaces/me and legacy key clients: omit bearer. See [API](API.md)
+for the complete matrix. Save per-link management headers securely before deleting
+a directory if subsequent standalone management is needed.
+
+### Deployment
+
 - JWT_SECRET: standard Base64 of at least 32 independently random bytes, mandatory in prod;
   inject from a secret manager. Development generates a temporary signing key when omitted.
   JWT_ISSUER=link-shortener, JWT_AUDIENCE=link-api, JWT_SECONDS=600 (1–1800).

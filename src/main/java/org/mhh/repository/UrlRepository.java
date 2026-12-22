@@ -26,6 +26,10 @@ public interface UrlRepository extends JpaRepository<Url, Long> {
     int incrementClickCount(Long id);
 
     Optional<Url> findByShortCode(String shortCode);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    Optional<Url> findByWorkspaceIdAndShortCode(long workspaceId, String code);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select link from Url link where link.shortCode = ?1")
     Optional<Url> lockByShortCode(String code);

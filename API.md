@@ -81,6 +81,65 @@ deletion also revoke analytics access. Existing workspaces start with sharing of
 
 ## Owner workspaces
 
+### Account routes and permissions
+
+Use /api/v1/workspaces as W, W/{id} as D and D/links/{code} as L.
+Use numeric IDs returned by the server. All routes below require an active USER or ADMIN bearer;
+D and L require ownership and current membership. No request body unless shown.
+Summary example: `{"id":42,"name":"Campaign","keyEnabled":false,"analyticsEnabled":false}`.
+A detail is `{"shortCode":"@sale","originalUrl":"https://example.org/sale","expirationDate":null,"clickCount":0}`.
+
+| Method and route | Request | Success |
+|---|---|---|
+| POST W | {"name":"Campaign"} | 201 summary; both keys initially off |
+| GET W | ?page=0&size=25 (1–100) | 200 summary array, newest ID first |
+| POST W/claim | also X-Workspace-Key: full legacy key | 200 summary; retains both keys |
+| GET D | — | 200 summary |
+| PATCH D | {"name":"Spring"} | 200 summary |
+| DELETE D | — | 204 delete directory and keys, detach links |
+| GET D/key or D/analytics-key | — | 200 {"enabled":false} |
+| POST D/key | — | 200 {"workspaceKey":"<once>"}; revokes both old keys |
+| POST D/analytics-key | — | 200 {"analyticsKey":"read_<once>"}; replaces reader |
+| DELETE D/key or D/analytics-key | — | 204 revoke both or just reader respectively |
+| GET D/links | ?beforeId=101 (optional, positive) | 200 up to 50 newest first, e.g. [{"id":98,"shortCode":"@sale","originalUrl":"https://example.org/sale"}] |
+| POST D/links | {"originalUrl":"https://example.org/sale","alias":"sale"}; alias and future expirationDate optional | 201 detail + X-Management-Token once |
+| GET L | — | 200 detail |
+| PATCH L | {"originalUrl":"https://example.org/new","clearExpiration":true} or {"expirationDate":"2030-01-01T00:00:00Z"} | 200 detail; moderation unchanged |
+| DELETE L | — | 204 delete link and daily buckets, retain alias reservation |
+| POST L/management-token | — | 204 replacement X-Management-Token once |
+| GET L/analytics | — | 200 sparse [{"day":"2026-12-22","clicks":1}] |
+| GET L/analytics/report or D/analytics/report | ?from=2026-12-22&to=2026-12-22 | 200 {"from":"2026-12-22","to":"2026-12-22","totalClicks":1,"days":[{"day":"2026-12-22","clicks":1}]} |
+| GET D/analytics/top-links | same dates and optional limit=10 (1–50) | 200 [{"shortCode":"@sale","clicks":1}] |
+
+Names: nonblank, max 80. Both dates required within last 30 UTC days; ranking and retention as above.
+400 validation, WORKSPACE_CONTEXT_REQUIRED (bearer on /me or unscoped POST /urls) or CONFLICTING_CREDENTIALS;
+401 missing/invalid bearer; 403 INVALID_WORKSPACE_CREDENTIALS; 404 WORKSPACE_NOT_FOUND / LINK_NOT_FOUND
+also for foreign resources; 409 WORKSPACE_ALREADY_CLAIMED or duplicate destination/alias; 429 shared
+WRITES_PER_MINUTE on create/claim/link creation. Empty lists are [].
+Public GET /api/v1/urls/{code} omits clickCount during membership. Directory deletion retains redirects,
+independent link credentials, daily history under normal retention and public standalone details including count.
+No destination changes on directory deletion, so warm redirect entries remain valid.
+
+| Resource | Accepted authority |
+|---|---|
+| Redirect, public preview, report abuse, standalone creation, bodyless W creation | anonymous |
+| Profile and logout-all | active bearer |
+| Account administration | ADMIN bearer only |
+| W and D including owner links and reports | account bearer, own data only |
+| Claim | account bearer AND full unclaimed key |
+| /workspaces/me directory, delete, rotate and analytics-key; POST /urls into directory | full X-Workspace-Key |
+| /workspaces/me/links/{code} attach/detach | full key AND X-Management-Token |
+| /workspaces/me/analytics/report and top-links | full or read-only key |
+| /urls/{code} edit/delete, token rotation, private analytics | individual X-Management-Token |
+| Moderation queue and decisions | X-Moderator-Token only |
+
+Do not combine credential headers except the two AND cases. A refresh cookie is used only for
+refresh/logout. Keys remain independent capabilities, including after account disablement; revoke
+them separately. Attaching a link delegates editing, deletion and token rotation to the current or
+future account owner. Attach only to a trusted directory. Moderation remains platform-only.
+
+### Legacy key clients
+
 Create a private link directory with `POST /api/v1/workspaces` (no body).
 The 201 response is `{"workspaceKey":"..."}`. Store the key as a secret; there
 is no login or lost-key recovery. Creation shares the per-client write quota

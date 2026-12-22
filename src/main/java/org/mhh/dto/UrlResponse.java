@@ -13,5 +13,6 @@ public class UrlResponse {
     private String originalUrl;
     private String shortUrl;
     private ZonedDateTime expirationDate;
-    private long clickCount;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private Long clickCount;
 }

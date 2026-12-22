@@ -170,6 +170,12 @@ public class UrlServiceImpl implements UrlService {
     public Url updateByShortCode(String shortCode, String token, UpdateUrlRequest request) {
         Url url = lockedLink(shortCode);
         requireOwner(url, token);
+        return updateLocked(url, request);
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Url updateLocked(Url url, UpdateUrlRequest request) {
         String destination = request.getOriginalUrl();
         boolean changesExpiration = request.getExpirationDate() != null || request.isClearExpiration();
         if (destination == null && !changesExpiration) {
@@ -190,7 +196,7 @@ public class UrlServiceImpl implements UrlService {
         }
         try {
             Url savedUrl = urlRepository.saveAndFlush(url);
-            redirectCache.invalidate(shortCode);
+            redirectCache.invalidate(url.getShortCode());
             log.info("event=link_updated linkId={}", savedUrl.getId());
             return savedUrl;
         } catch (DataIntegrityViolationException ex) {
@@ -203,8 +209,14 @@ public class UrlServiceImpl implements UrlService {
     public void deleteByShortCode(String shortCode, String token) {
         Url url = lockedLink(shortCode);
         requireOwner(url, token);
+        deleteLocked(url);
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void deleteLocked(Url url) {
         urlRepository.delete(url);
-        redirectCache.invalidate(shortCode);
+        redirectCache.invalidate(url.getShortCode());
         log.info("event=link_deleted linkId={}", url.getId());
     }
 
@@ -229,6 +241,12 @@ public class UrlServiceImpl implements UrlService {
     public String rotateToken(String shortCode, String token) {
         Url url = lockedLink(shortCode);
         requireOwner(url, token);
+        return rotateLocked(url);
+    }
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public String rotateLocked(Url url) {
         String replacement = UUID.randomUUID().toString();
         url.setManagementTokenHash(hashToken(replacement));
         log.info("event=management_token_rotated linkId={}", url.getId());

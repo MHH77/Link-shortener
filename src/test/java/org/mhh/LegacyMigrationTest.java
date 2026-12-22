@@ -11,6 +11,26 @@ import static org.junit.jupiter.api.Assertions.*;
 class LegacyMigrationTest {
     @TempDir Path directory;
 
+    @Test void versionSixKeysAndClicksRemainUnclaimed() throws Exception {
+        String url = "jdbc:h2:file:" + directory.resolve("six");
+        Flyway.configure().dataSource(url,"sa","").target("6").load().migrate();
+        try (var db = DriverManager.getConnection(url,"sa",""); var sql = db.createStatement()) {
+            sql.executeUpdate("insert into owner_workspace values (1,repeat('f',64),repeat('b',64))");
+            sql.executeUpdate("insert into url(id,short_code,click_count,workspace_id) values(1,'old',7,1)");
+            sql.executeUpdate("insert into daily_click values(1,current_date,7)");
+        }
+        assertEquals(2,Flyway.configure().dataSource(url,"sa","").load().migrate().migrationsExecuted);
+        try (var db = DriverManager.getConnection(url,"sa",""); var sql = db.createStatement();
+             var rows = sql.executeQuery("select w.*,d.clicks from owner_workspace w join url u on u.workspace_id=w.id "
+                     + "join daily_click d on d.link_id=u.id where u.short_code='old'")) {
+            assertTrue(rows.next());
+            assertNull(rows.getObject("owner_id"));
+            assertEquals("f".repeat(64),rows.getString("key_hash"));
+            assertEquals("b".repeat(64),rows.getString("analytics_key_hash"));
+            assertEquals(7,rows.getLong("clicks"));
+        }
+    }
+
     @Test void restoredVersionFourUpgradesWithoutChangingLinkData() throws Exception {
         String original = "jdbc:h2:file:" + directory.resolve("original");
         Flyway.configure().dataSource(original, "sa", "").target("4").load().migrate();
@@ -23,7 +43,7 @@ class LegacyMigrationTest {
         java.nio.file.Files.copy(directory.resolve("original.mv.db"), directory.resolve("restore.mv.db"));
         String restored = "jdbc:h2:file:" + directory.resolve("restore") + ";IFEXISTS=TRUE";
         var migration = Flyway.configure().dataSource(restored, "sa", "").load();
-        assertEquals(3, migration.migrate().migrationsExecuted);
+        assertEquals(4, migration.migrate().migrationsExecuted);
         migration.validate();
         assertEquals(0, Flyway.configure().dataSource(restored, "sa", "").load().migrate().migrationsExecuted);
         try (var db = DriverManager.getConnection(restored, "sa", ""); var sql = db.createStatement()) {

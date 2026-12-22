@@ -6,6 +6,9 @@ import org.mhh.dto.UpdateUrlRequest;
 
 
 public interface UrlService {
+    Url updateLocked(Url url, UpdateUrlRequest request);
+    void deleteLocked(Url url);
+    String rotateLocked(Url url);
     Url findOwnedLink(String shortCode, String token);
 
     Url lockOwnedLink(String shortCode, String token);
