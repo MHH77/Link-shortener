@@ -22,12 +22,12 @@ public final class WriteQuota implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        if (!"POST".equals(request.getMethod())) return true;
+        if (!"POST".equals(request.getMethod()) && !"PUT".equals(request.getMethod())) return true;
         long wait = retryAfter(request.getRemoteAddr(), System.currentTimeMillis() / 1000);
         if (wait == 0) return true;
         response.setStatus(429);
         response.setHeader("Retry-After", Long.toString(wait));
-        return false;
+        throw new org.mhh.auth.ApiFailure(429, "RATE_LIMIT_EXCEEDED");
     }
 
     synchronized long retryAfter(String address, long second) {

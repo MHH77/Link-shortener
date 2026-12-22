@@ -16,7 +16,11 @@ $handler.AllowAutoRedirect = $false
 $client = [Net.Http.HttpClient]::new($handler)
 $client.Timeout = [TimeSpan]::FromSeconds(10)
 $app = $null
+$priorJwt = $env:JWT_SECRET
 try {
+    $randomBytes = New-Object byte[] 32
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($randomBytes)
+    $env:JWT_SECRET = [Convert]::ToBase64String($randomBytes)
     $arguments = @('-jar', ('"{0}"' -f $artifacts[0].FullName), '--server.address=127.0.0.1',
         '--server.port=0', '--spring.datasource.url=jdbc:h2:mem:packagecheck',
         '--logging.level.org.springframework.boot.web.embedded.tomcat.TomcatWebServer=INFO')
@@ -106,6 +110,7 @@ try {
     }
     throw
 } finally {
+    $env:JWT_SECRET = $priorJwt
     $client.Dispose()
     if ($app) {
         if (!$app.HasExited) { $app.Kill(); $app.WaitForExit() }

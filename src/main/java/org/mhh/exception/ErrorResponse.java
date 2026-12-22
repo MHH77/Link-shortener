@@ -14,9 +14,10 @@ public class ErrorResponse {
     private String error;
     private String message;
     private String path;
+    private String code;
 
     public ErrorResponse(int status, String error, String message, String path) {
-        this.timestamp = LocalDateTime.now();
+        this.timestamp = LocalDateTime.now(java.time.ZoneOffset.UTC);
         this.status = status;
         this.error = error;
         this.message = message;

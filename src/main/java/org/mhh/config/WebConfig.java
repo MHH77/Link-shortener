@@ -8,10 +8,14 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfig implements WebMvcConfigurer {
     private final WriteQuota writeQuota;
     private final String allowedOrigin;
+    @org.springframework.beans.factory.annotation.Value("${AUTH_PER_MINUTE:20}")
+    private int authLimit;
 
     public WebConfig(WriteQuota writeQuota, @org.springframework.beans.factory.annotation.Value("${app.cors-origin:http://localhost:3000}") String allowedOrigin) {
         this.writeQuota = writeQuota;
         this.allowedOrigin = allowedOrigin;
+        if (allowedOrigin.contains("*") || allowedOrigin.contains(","))
+            throw new IllegalArgumentException("Configure one exact frontend origin");
     }
 
     @Override
@@ -25,6 +29,7 @@ public class WebConfig implements WebMvcConfigurer {
             }
         }).addPathPatterns("/api/v1/**", "/{code}");
         registry.addInterceptor(writeQuota).addPathPatterns("/api/v1/urls", "/api/v1/urls/*/reports", "/api/v1/workspaces");
+        registry.addInterceptor(new WriteQuota(authLimit)).addPathPatterns("/api/v1/auth/**", "/api/v1/users/me/password");
     }
 
     @Override
@@ -37,6 +42,7 @@ public class WebConfig implements WebMvcConfigurer {
         if (allowedOrigin.isBlank()) return;
         registry.addMapping("/api/**")
                 .allowedOrigins(allowedOrigin)
+                .allowCredentials(true)
                 .exposedHeaders("X-Management-Token", "Retry-After")
                 .allowedMethods("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS");
     }

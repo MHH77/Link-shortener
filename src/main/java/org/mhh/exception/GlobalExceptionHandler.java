@@ -11,6 +11,17 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(org.mhh.auth.ApiFailure.class)
+    public ResponseEntity<ErrorResponse> failure(org.mhh.auth.ApiFailure ex, WebRequest request) {
+        return ResponseEntity.status(ex.getStatus()).body(ex.body(request.getDescription(false).replace("uri=", "")));
+    }
+
+    @ExceptionHandler({org.springframework.http.converter.HttpMessageNotReadableException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class})
+    public ResponseEntity<ErrorResponse> invalid(Exception ex, WebRequest request) {
+        return failure(new org.mhh.auth.ApiFailure(400, "VALIDATION_FAILED"), request);
+    }
 
     @ExceptionHandler(UrlNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleUrlNotFoundException(UrlNotFoundException ex, WebRequest request) {
@@ -46,6 +57,7 @@ public class GlobalExceptionHandler {
                 messages,
                 request.getDescription(false).replace("uri=", "")
         );
+        errorResponse.setCode("VALIDATION_FAILED");
         return new ResponseEntity<>(errorResponse, HttpStatus.BAD_REQUEST);
     }
 
@@ -57,7 +69,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(org.springframework.dao.DataAccessException.class)
     public ResponseEntity<ErrorResponse> handleDatabaseFailure(Exception ex, WebRequest request) {
-        org.slf4j.LoggerFactory.getLogger(getClass()).error("Database operation failed", ex);
+        org.slf4j.LoggerFactory.getLogger(getClass()).error("Database operation failed: {}", ex.getClass().getSimpleName());
 
         ErrorResponse errorResponse = new ErrorResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),

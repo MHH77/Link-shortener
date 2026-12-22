@@ -1,5 +1,35 @@
 # Link shortener
 
+## Identity API
+
+Prefix /api/v1. Use application/json for bodies; unknown properties are rejected.
+Every auth POST requires `X-CSRF-Guard: 1`. Bearer means `Authorization: Bearer <accessToken>`.
+See [Angular integration and operations](ANGULAR.md).
+
+| Method and path | Authorization | Example body or parameters | Success |
+|---|---|---|---|
+| POST /auth/register | public | {"email":"dev@example.org","displayName":"Dev","password":"<new passphrase>"} | 201 profile; 409 EMAIL_ALREADY_EXISTS |
+| POST /auth/login | public | {"email":"dev@example.org","password":"<existing passphrase>"} | 200 access + Set-Cookie |
+| POST /auth/refresh | refresh cookie | none | 200 access + replacement cookie |
+| POST /auth/logout | refresh cookie (idempotent) | none | 204 clear cookie, revoke family |
+| POST /auth/logout-all | bearer | none | 204 clear cookie, revoke all |
+| GET /users/me | bearer | none | 200 profile |
+| PATCH /users/me | bearer | {"displayName":"Dev 2"} | 200 profile |
+| PUT /users/me/password | bearer | {"currentPassword":"<old passphrase>","newPassword":"<new passphrase>"} | 204 sign in again; 403 wrong password |
+| GET /admin/users | ADMIN bearer | ?page=0&size=25 (zero-based, 1–100) | 200 profile array, oldest first, [] at end |
+| GET /admin/users/{id} | ADMIN bearer | UUID | 200 profile |
+| PATCH /admin/users/{id}/roles | ADMIN bearer | {"role":"ADMIN"} or USER | 200 profile |
+| PATCH /admin/users/{id}/status | ADMIN bearer | {"status":"DISABLED"} or ACTIVE | 200 profile |
+
+Example access (the nested user is also the profile response):
+```json
+{"accessToken":"<JWT>","tokenType":"Bearer","expiresIn":600,"user":{"id":"b30e1cf7-b7f1-4738-992f-f7a1e0e521fe","email":"dev@example.org","displayName":"Dev","role":"USER","status":"ACTIVE","createdAt":"2026-12-22T12:00:00Z","updatedAt":"2026-12-22T12:00:00Z","lastLogin":"2026-12-22T12:01:00Z"}}
+```
+lastLogin is null before login. Names must be nonblank, max 80. Submit a valid email without surrounding spaces (254 max); stored and compared lowercase using Locale.ROOT. Passwords: nonblank, 12+ Unicode code points, ≤72 UTF-8 bytes, no NUL, no trimming. Registration always creates ACTIVE USER. No email update.
+
+Example error: `{"status":401,"error":"Unauthorized","code":"INVALID_CREDENTIALS","message":"INVALID_CREDENTIALS","path":"/api/v1/auth/login","timestamp":"2026-12-22T12:03:00.000Z"}`.
+400 VALIDATION_FAILED; 401 INVALID_CREDENTIALS (unknown or wrong), ACCOUNT_DISABLED after correct password, UNAUTHORIZED, INVALID_TOKEN, ACCESS_TOKEN_EXPIRED or REFRESH_TOKEN_EXPIRED/REVOKED/REUSED; 403 ACCESS_DENIED; 404 USER_NOT_FOUND; 409 LAST_ACTIVE_ADMIN; 429 RATE_LIMIT_EXCEEDED and Retry-After seconds.
+
 ## Click reports
 
 `GET /api/v1/urls/{code}/analytics/report?from=2026-12-10&to=2026-12-11`
