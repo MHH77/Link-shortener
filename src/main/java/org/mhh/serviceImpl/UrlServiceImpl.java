@@ -46,6 +46,9 @@ public class UrlServiceImpl implements UrlService {
     @Value("${url-shortener.id-offset}")
     private long idOffset;
 
+    @Value("${app.legacy-token-edits:false}")
+    private boolean legacyTokenEdits;
+
     @Value("${app.base-url}")
     private URI publicOrigin;
 
@@ -258,6 +261,7 @@ public class UrlServiceImpl implements UrlService {
     public Url updateByShortCode(String shortCode, String token, UpdateUrlRequest request) {
         Url url = lockedLink(shortCode);
         requireOwner(url, token);
+        if (!legacyTokenEdits) throw new ApiFailure(403, "REGISTRATION_REQUIRED_FOR_PREMIUM_FEATURE");
         return updateLocked(url, request);
     }
 

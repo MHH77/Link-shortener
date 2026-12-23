@@ -181,3 +181,20 @@ and a known HEAD redirect through TLS externally. Run
 `.\ops\Test-PackagedApp.ps1 -Production` to exercise the packaged profile
 against an isolated file database. Hosted CI, TLS renewal, restore rehearsal,
 on-call alert delivery and production capacity still require operator validation.
+
+### Personal links and telemetry
+
+Back up the stopped H2 file before V9/V10. Run one process per database;
+write quotas, redirect cache and probe results are local. Keep legacy token
+edits off for registered-only access. Configure TELEMETRY_SECRET with a separate
+Base64-encoded random 32-byte key to keep visitor estimates stable across restarts.
+Without it each restart rotates the key. Counts and UTC totals are transactional;
+visitor estimates use a per-link HMAC over IP and user agent. Monitor
+click.telemetry.dropped for async queue saturation. The queue is not durable.
+
+Set FAILOVER_HTTPS_HOSTS to comma-separated trusted lowercase hostnames.
+Only allowlisted HTTPS targets on port 443 receive HEAD probes without redirects.
+First visit uses the primary; subsequent requests refresh cached status after
+30 seconds. Transport failures, 404, 410 and 5xx select fallback. Expiration
+fallback works without probing. Verify /actuator/health/readiness and liveness
+on the private management port. Swagger is disabled in the production profile.

@@ -29,15 +29,15 @@ public class SwaggerConfig {
                         operation.addSecurityItem(new SecurityRequirement());
                 }
             }
-            if (path.equals("/api/v1/links") && operation == item.getPost())
+            if ((path.equals("/api/v1/links") || path.equals("/api/v1/urls")) && operation == item.getPost())
                 operation.addSecurityItem(new SecurityRequirement());
-            if (path.startsWith("/api/v1/links") && !path.endsWith("/verify")
+            if (path.equals("/api/v1/urls") || path.startsWith("/api/v1/links") && !path.endsWith("/verify")
                     || path.startsWith("/api/v1/dashboard") || path.contains("/users") || path.endsWith("/logout-all")) security.addList("bearer");
             if (path.startsWith("/api/v1/auth/")) security.addList("csrfGuard");
             if (path.endsWith("/refresh") || path.endsWith("/logout")) security.addList("refreshCookie");
             if (!security.isEmpty())
                 operation.addSecurityItem(security);
-            for (int status : new int[]{400,401,403,404,409,410,429}) {
+            for (int status : new int[]{400,401,403,404,409,410,423,429}) {
                     operation.getResponses().putIfAbsent(Integer.toString(status), new ApiResponse()
                             .description(org.springframework.http.HttpStatus.valueOf(status).getReasonPhrase())
                             .content(new io.swagger.v3.oas.models.media.Content().addMediaType("application/json",

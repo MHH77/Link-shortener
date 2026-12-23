@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "URL Management", description = "API for creating and managing short URLs")
 public class UrlManagementController {
 
+    private final org.mhh.service.ClickTelemetry telemetry;
     private final UrlService urlService;
     private final UrlMapper urlMapper;
     private final org.mhh.service.WorkspaceService workspaces;
@@ -146,8 +147,11 @@ public class UrlManagementController {
     @PostMapping("/links/{code}/verify")
     @Operation(summary = "Verify a password and consume one visit, returning the selected destination")
     public Destination verify(@PathVariable String code, @Valid @RequestBody Verification body,
+                              jakarta.servlet.http.HttpServletRequest request,
                               @RequestHeader(value="User-Agent", required=false) String agent) {
-        return new Destination(urlService.resolve(code, agent, body.password(), true));
+        String target = urlService.resolve(code, agent, body.password(), true);
+        telemetry.record(code, request.getRemoteAddr(), agent, request.getHeader("Referer"), java.time.Instant.now());
+        return new Destination(target);
     }
 
     private UrlResponse buildUrlResponse(Url url) {

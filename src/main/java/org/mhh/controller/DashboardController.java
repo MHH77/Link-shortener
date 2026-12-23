@@ -1,0 +1,41 @@
+package org.mhh.controller;
+
+import lombok.RequiredArgsConstructor;
+import org.mhh.service.Dashboard;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1")
+@RequiredArgsConstructor
+public class DashboardController {
+    private final Dashboard dashboard;
+
+    @GetMapping("/dashboard/summary")
+    public Dashboard.Summary summary() { return dashboard.summary(); }
+
+    @GetMapping("/links")
+    public Dashboard.Page list(@RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size) {
+        return dashboard.list(page,size);
+    }
+
+    @GetMapping("/links/{code}")
+    public Dashboard.Detail detail(@PathVariable String code) { return dashboard.get(code); }
+
+    @DeleteMapping("/links/{code}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable String code) { dashboard.delete(code); }
+
+    @GetMapping("/links/{code}/analytics")
+    public Dashboard.Report report(@PathVariable String code) { return dashboard.report(code); }
+
+    @GetMapping(value="/links/{code}/qr.png", produces="image/png")
+    public byte[] png(@PathVariable String code) throws Exception {
+        return org.mhh.service.LinkQr.png(dashboard.get(code).shortUrl());
+    }
+
+    @GetMapping(value="/links/{code}/qr.svg", produces="image/svg+xml")
+    public String svg(@PathVariable String code) throws Exception {
+        return org.mhh.service.LinkQr.svg(dashboard.get(code).shortUrl());
+    }
+}

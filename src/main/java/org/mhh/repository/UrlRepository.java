@@ -8,6 +8,9 @@ import org.springframework.data.jpa.repository.Query;
 import java.util.Optional;
 
 public interface UrlRepository extends JpaRepository<Url, Long> {
+    org.springframework.data.domain.Page<Url> findByOwnerIdOrderByIdDesc(java.util.UUID owner, org.springframework.data.domain.Pageable page);
+    Optional<Url> findByOwnerIdAndShortCode(java.util.UUID owner, String code);
+
     interface WorkspaceLink {
         Long getId();
         String getShortCode();

@@ -39,7 +39,12 @@ public class WorkspaceLinks {
     }
 
     public UrlService.CreatedLink create(long id, CreateUrlRequest request) {
-        return membership.createLink(owned.require(id),request);
+        var workspace = owned.require(id);
+        var expiry = request.getExpirationDate();
+        request.setExpirationDate(null);
+        var created = membership.createLink(workspace,request);
+        created.url().setExpirationDate(expiry);
+        return created;
     }
 
     public Detail detail(long id, String code) { return Detail.of(require(id,code)); }

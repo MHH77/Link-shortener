@@ -1,5 +1,40 @@
 # Link shortener
 
+## Home page and personal dashboard
+
+Development: http://localhost:7070/swagger-ui.html and /v3/api-docs. Use the
+exact Angular origin http://localhost:4200. Routes below use prefix /api/v1.
+
+GET /features returns an array of key, title, description, badge, registeredOnly and constraints.
+POST /links (also /urls) accepts originalUrl and optional alias for guests. Send a
+bearer token for a personal link; no management token is issued for personal links.
+Guest premium fields return 403 REGISTRATION_REQUIRED_FOR_PREMIUM_FEATURE.
+Example personal POST (201, shortCode includes the @ for aliases):
+
+```json
+{"originalUrl":"https://example.org/start","alias":"launch","iosUrl":"https://example.org/ios",
+ "androidUrl":"https://example.org/android","desktopUrl":"https://example.org/web",
+ "maxClicks":50,"activeFrom":"2030-01-01T00:00:00Z","expiresAt":"2030-02-01T00:00:00Z",
+ "fallbackUrl":"https://example.org/closed","password":"5731"}
+```
+
+GET /{code} at the server root returns 302, 423 before launch, 410 if burned,
+disabled or expired without fallback, or 403 PASSWORD_REQUIRED. Present a PIN form
+on 403; POST /links/{code}/verify with {"password":"5731"} returns {"destination":"..."}.
+Navigate directly to destination: verification already counted the visit. Do not retry
+automatically. HEAD cannot disclose capped or locked targets. Fallback never bypasses
+a click limit, password, launch lock or moderation.
+
+Bearer only, scoped to the current account:
+
+- GET /links?page=0&size=20 (1–100), GET /links/{code}, GET /dashboard/summary.
+- PATCH /links/{code} accepts originalUrl, fallbackUrl, clearFallback or enabled;
+  DELETE /links/{code} returns 204.
+- GET /links/{code}/analytics returns lifetime clicks, up to 30 UTC days and
+  asynchronous 90-day unique estimates and breakdowns (top 100 referrers).
+- GET /links/{code}/qr.png or /qr.svg encodes the short URL.
+
+
 ## Identity API
 
 Prefix /api/v1. Use application/json for bodies; unknown properties are rejected.
@@ -112,7 +147,7 @@ A detail is `{"shortCode":"@sale","originalUrl":"https://example.org/sale","expi
 | GET D/analytics/top-links | same dates and optional limit=10 (1–50) | 200 [{"shortCode":"@sale","clicks":1}] |
 
 Names: nonblank, max 80. Both dates required within last 30 UTC days; ranking and retention as above.
-400 validation, WORKSPACE_CONTEXT_REQUIRED (bearer on /me or unscoped POST /urls) or CONFLICTING_CREDENTIALS;
+400 validation, WORKSPACE_CONTEXT_REQUIRED (bearer on /me) or CONFLICTING_CREDENTIALS;
 401 missing/invalid bearer; 403 INVALID_WORKSPACE_CREDENTIALS; 404 WORKSPACE_NOT_FOUND / LINK_NOT_FOUND
 also for foreign resources; 409 WORKSPACE_ALREADY_CLAIMED or duplicate destination/alias; 429 shared
 WRITES_PER_MINUTE on create/claim/link creation. Empty lists are [].
@@ -190,7 +225,7 @@ directory on persistent storage. Run the integration tests with `mvn test`.
 Example creation body: `{"originalUrl":"https://example.org/guide","alias":"guide"}`.
 This produces `/@guide`. Omit `alias` for an automatically generated code.
 Aliases accept 3–40 lowercase letters, digits and hyphens, starting with a letter or digit.
-An optional `expirationDate` accepts a future ISO timestamp with a timezone.
+For personal creation only, `expirationDate` also accepts a future ISO timestamp with a timezone.
 Duplicate destinations or aliases return 409. Destinations must be absolute HTTP(S)
 URLs without embedded credentials and can contain up to 2048 characters.
 Create and edit return 400 for destinations on the configured public origin,

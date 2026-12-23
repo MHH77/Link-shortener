@@ -9,7 +9,9 @@ Use localhost on both ports in development. The browser stores the host-only Htt
 refresh cookie at /api/v1/auth; never copy it to application storage.
 
 Keep accessToken in memory. Send Authorization: Bearer only to this API's protected
-routes. Fetch GET /users/me to restore the profile and show admin controls only for
+routes and POST /api/v1/links for personal creation. Load GET /api/v1/features
+without credentials. Show a sign-in prompt for registeredOnly options; omit them
+from guest payloads. See API.md for visit verification and dashboard routes. Fetch GET /users/me to restore the profile and show admin controls only for
 role ADMIN. The server enforces permissions. On reload or ACCESS_TOKEN_EXPIRED,
 POST refresh without bearer. Share one in-flight refresh Observable (shareReplay,
 clear on finalize) and coordinate tabs with Web Locks; replay each rejected request

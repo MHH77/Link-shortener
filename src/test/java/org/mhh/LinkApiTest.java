@@ -13,7 +13,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:link-api",
-        "app.moderation-token=test-moderator"})
+        "app.legacy-token-edits=true", "app.moderation-token=test-moderator"})
 @AutoConfigureMockMvc
 class LinkApiTest {
     @Autowired MockMvc api;

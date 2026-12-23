@@ -23,6 +23,7 @@ import java.io.IOException;
 @AllArgsConstructor
 public class RedirectController {
 
+    private final org.mhh.service.ClickTelemetry telemetry;
     private final UrlService urlService;
 
     @GetMapping("/{shortCode}")
@@ -35,11 +36,13 @@ public class RedirectController {
             @Parameter(description = "The short code to look up", required = true)
             @PathVariable String shortCode,
             @org.springframework.web.bind.annotation.RequestHeader(value="User-Agent", required=false) String agent,
+            jakarta.servlet.http.HttpServletRequest request,
             HttpServletResponse httpServletResponse) throws IOException {
 
         String originalUrl = urlService.resolve(shortCode, agent, null, true);
 
         sendRedirect(httpServletResponse, originalUrl);
+        telemetry.record(shortCode, request.getRemoteAddr(), agent, request.getHeader("Referer"), java.time.Instant.now());
     }
 
     @RequestMapping(value = "/{shortCode}", method = RequestMethod.HEAD)
