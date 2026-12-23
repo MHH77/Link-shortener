@@ -34,16 +34,17 @@ public class RedirectController {
     public void redirectToOriginalUrl(
             @Parameter(description = "The short code to look up", required = true)
             @PathVariable String shortCode,
+            @org.springframework.web.bind.annotation.RequestHeader(value="User-Agent", required=false) String agent,
             HttpServletResponse httpServletResponse) throws IOException {
 
-        String originalUrl = urlService.getOriginalUrlAndTrackClick(shortCode);
+        String originalUrl = urlService.resolve(shortCode, agent, null, true);
 
         sendRedirect(httpServletResponse, originalUrl);
     }
 
     @RequestMapping(value = "/{shortCode}", method = RequestMethod.HEAD)
-    public void preview(@PathVariable String shortCode, HttpServletResponse response) throws IOException {
-        sendRedirect(response, urlService.previewDestination(shortCode));
+    public void preview(@PathVariable String shortCode, @org.springframework.web.bind.annotation.RequestHeader(value="User-Agent", required=false) String agent, HttpServletResponse response) throws IOException {
+        sendRedirect(response, urlService.resolve(shortCode, agent, null, false));
     }
 
     private void sendRedirect(HttpServletResponse response, String destination) throws IOException {

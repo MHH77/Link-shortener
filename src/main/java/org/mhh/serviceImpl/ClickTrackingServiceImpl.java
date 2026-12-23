@@ -21,7 +21,7 @@ public class ClickTrackingServiceImpl implements ClickTrackingService {
     public boolean trackIfCurrent(String code, org.mhh.service.RedirectCache.Target target) {
         int counted = jdbc.update("""
                 update url set click_count = click_count + 1
-                 where id = ? and short_code = ? and original_url = ?
+                 where owner_id is null and max_clicks is null and enabled and id = ? and short_code = ? and original_url = ?
                    and (moderation_state is null or moderation_state <> 'DISABLED')
                    and (expiration_date is null or expiration_date > current_timestamp)
                 """, target.id(), code, target.destination());

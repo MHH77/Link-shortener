@@ -15,7 +15,7 @@ public class Url {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @Column(length = 2048, unique = true)
+    @Column(length = 2048)
     private String originalUrl;
     @Column(name = "expiration_date")
     private ZonedDateTime expirationDate;
@@ -27,4 +27,14 @@ public class Url {
     @Column(unique = true)
     private String shortCode;
     private Long workspaceId;
+    private java.util.UUID ownerId;
+    private java.time.Instant activeFrom;
+    private Long maxClicks;
+    @lombok.ToString.Exclude
+    private String passwordHash;
+    private String iosUrl;
+    private String androidUrl;
+    private String desktopUrl;
+    private String fallbackUrl;
+    private boolean enabled = true;
 }

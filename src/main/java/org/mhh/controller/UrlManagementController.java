@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.*;
 
 
 @RestController
-@RequestMapping("/api/v1/urls")
+@RequestMapping("/api/v1")
 @RequiredArgsConstructor
 @Tag(name = "URL Management", description = "API for creating and managing short URLs")
 public class UrlManagementController {
@@ -33,14 +33,14 @@ public class UrlManagementController {
     private final org.mhh.service.WorkspaceService workspaces;
     private final org.mhh.service.LinkAnalytics analytics;
 
-    @GetMapping("/{shortCode}/analytics")
+    @GetMapping("/urls/{shortCode}/analytics")
     public ResponseEntity<java.util.List<org.mhh.service.LinkAnalytics.DailyClicks>> analytics(
             @PathVariable String shortCode, @RequestHeader(value = "X-Management-Token", required = false) String token) {
         Url link = urlService.findOwnedLink(shortCode, token);
         return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(analytics.recent(link.getId()));
     }
 
-    @GetMapping("/{shortCode}/analytics/report")
+    @GetMapping("/urls/{shortCode}/analytics/report")
     @Operation(summary = "Get owner click totals and daily counts for an inclusive UTC date range")
     public org.mhh.service.LinkAnalytics.Report report(@PathVariable String shortCode,
             @RequestHeader(value = "X-Management-Token", required = false) String token,
@@ -51,7 +51,7 @@ public class UrlManagementController {
     @Value("${app.base-url}")
     private String baseUrl;
 
-    @PostMapping
+    @PostMapping({"/urls", "/links"})
     @Operation(summary = "Create a short URL", description = "Creates a new short URL for the given original URL.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Short URL created successfully",
@@ -61,19 +61,17 @@ public class UrlManagementController {
     })
     public ResponseEntity<UrlResponse> createShortUrl(
             @Parameter(description = "The original URL to be shortened", required = true)
-            @Valid @RequestBody CreateUrlRequest request,
+            @Valid @RequestBody CreateUrlRequest request, java.security.Principal principal,
             @RequestHeader(value = "X-Workspace-Key", required = false) String workspaceKey) {
 
-        UrlService.CreatedLink created = workspaceKey == null ? urlService.createUrl(request)
-                : workspaces.createLink(workspaceKey, request);
-
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .header("X-Management-Token", created.managementToken())
-                .cacheControl(org.springframework.http.CacheControl.noStore())
-                .body(buildUrlResponse(created.url()));
+        UrlService.CreatedLink created = principal != null ? urlService.createPersonal(request)
+                : workspaceKey == null ? urlService.createUrl(request) : workspaces.createLink(workspaceKey, request);
+        var response = ResponseEntity.status(HttpStatus.CREATED).cacheControl(org.springframework.http.CacheControl.noStore());
+        if (created.managementToken() != null) response.header("X-Management-Token", created.managementToken());
+        return response.body(buildUrlResponse(created.url()));
     }
 
-    @GetMapping("/{shortCode}")
+    @GetMapping("/urls/{shortCode}")
     @Operation(summary = "Get details for a short URL", description = "Retrieves details for a given short code.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Details found successfully",
@@ -86,12 +84,13 @@ public class UrlManagementController {
             @PathVariable String shortCode) {
 
         Url url = urlService.findByShortCode(shortCode);
+        if (url.getOwnerId() != null) throw new org.mhh.auth.ApiFailure(404, "LINK_NOT_FOUND");
         UrlResponse details = buildUrlResponse(url);
         if (url.getWorkspaceId() != null) details.setClickCount(null);
         return ResponseEntity.ok(details);
     }
 
-    @PostMapping("/{shortCode}/management-token")
+    @PostMapping("/urls/{shortCode}/management-token")
     public ResponseEntity<Void> rotateToken(@PathVariable String shortCode,
             @RequestHeader(value = "X-Management-Token", required = false) String token) {
         String replacement = urlService.rotateToken(shortCode, token);
@@ -99,7 +98,7 @@ public class UrlManagementController {
                 .cacheControl(org.springframework.http.CacheControl.noStore()).build();
     }
 
-    @PatchMapping("/{shortCode}")
+    @PatchMapping("/urls/{shortCode}")
     @Operation(summary = "Update a short URL", description = "Changes the destination or expiration of a link. Requires the management token.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Short URL updated successfully",
@@ -119,7 +118,7 @@ public class UrlManagementController {
         return ResponseEntity.ok(buildUrlResponse(url));
     }
 
-    @DeleteMapping("/{shortCode}")
+    @DeleteMapping("/urls/{shortCode}")
     @Operation(summary = "Delete a short URL", description = "Deletes a URL entry by its short code.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Short URL deleted successfully"),
@@ -135,6 +134,21 @@ public class UrlManagementController {
         return ResponseEntity.noContent().build();
     }
 
+
+    @PatchMapping("/links/{code}")
+    public UrlResponse edit(@PathVariable String code, @Valid @RequestBody org.mhh.dto.LinkPatch patch) {
+        return buildUrlResponse(urlService.editPersonal(code, patch));
+    }
+
+    public record Verification(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=72) String password) {}
+    public record Destination(String destination) {}
+
+    @PostMapping("/links/{code}/verify")
+    @Operation(summary = "Verify a password and consume one visit, returning the selected destination")
+    public Destination verify(@PathVariable String code, @Valid @RequestBody Verification body,
+                              @RequestHeader(value="User-Agent", required=false) String agent) {
+        return new Destination(urlService.resolve(code, agent, body.password(), true));
+    }
 
     private UrlResponse buildUrlResponse(Url url) {
         UrlResponse response = urlMapper.urlToUrlResponse(url);

@@ -10,6 +10,10 @@ import org.mhh.exception.UrlNotFoundException;
 import org.mhh.service.UrlService;
 import org.mhh.service.ClickTrackingService;
 import org.mhh.domain.Url;
+import org.mhh.auth.ApiFailure;
+import org.mhh.service.Visitor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.mhh.repository.UrlRepository;
 import org.mhh.util.Base62Encoder;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,6 +37,8 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class UrlServiceImpl implements UrlService {
 
+    private final org.springframework.security.crypto.password.PasswordEncoder passwords;
+    private final org.mhh.service.DestinationHealth health;
     private final UrlRepository urlRepository;
     private final ClickTrackingService clickTrackingService;
     private final org.mhh.service.RedirectCache redirectCache;
@@ -46,21 +52,40 @@ public class UrlServiceImpl implements UrlService {
     @Override
     @Transactional
     public CreatedLink createUrl(CreateUrlRequest request) {
-        validateDestination(request.getOriginalUrl());
-        Optional<Url> existingUrl = urlRepository.findByOriginalUrl(request.getOriginalUrl());
+        if (request.usesPremium()) throw new ApiFailure(403, "REGISTRATION_REQUIRED_FOR_PREMIUM_FEATURE");
+        return create(request, null);
+    }
 
-        if (existingUrl.isPresent()) {
+    private UUID owner() {
+        return UUID.fromString(SecurityContextHolder.getContext().getAuthentication().getName());
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasAnyRole('USER','ADMIN')")
+    public CreatedLink createPersonal(CreateUrlRequest request) {
+        return create(request, owner());
+    }
+
+    private CreatedLink create(CreateUrlRequest request, UUID account) {
+        validateDestination(request.getOriginalUrl());
+        if (account == null && urlRepository.findByOwnerIdIsNullAndOriginalUrl(request.getOriginalUrl()).isPresent()) {
             throw new DuplicateUrlException("That destination or alias is already in use.");
         }
 
         Url newUrl = new Url();
         String token = UUID.randomUUID().toString();
-        newUrl.setManagementTokenHash(hashToken(token));
+        if (account == null) newUrl.setManagementTokenHash(hashToken(token));
+        else {
+            token = null;
+            newUrl.setOwnerId(account);
+            configure(newUrl, request);
+        }
         if (request.getAlias() != null) {
             newUrl.setShortCode("@" + request.getAlias());
         }
         newUrl.setOriginalUrl(request.getOriginalUrl());
-        newUrl.setExpirationDate(request.getExpirationDate());
+
         newUrl.setClickCount(0);
 
         try {
@@ -69,12 +94,39 @@ public class UrlServiceImpl implements UrlService {
             if (savedUrl.getShortCode() == null) {
                 savedUrl.setShortCode(Base62Encoder.encode(Math.addExact(savedUrl.getId(), idOffset)));
             }
-            redirectCache.rememberAfterCommit(savedUrl.getShortCode(), savedUrl.getId(), savedUrl.getOriginalUrl());
+            if (account == null) redirectCache.rememberAfterCommit(savedUrl.getShortCode(), savedUrl.getId(), savedUrl.getOriginalUrl());
             log.info("event=link_created linkId={} customAlias={}", savedUrl.getId(), request.getAlias() != null);
             return new CreatedLink(savedUrl, token);
         } catch (DataIntegrityViolationException ex) {
             throw duplicateOrOriginal(ex);
         }
+    }
+
+    private void configure(Url url, CreateUrlRequest request) {
+        var expiry = request.getExpiresAt() == null ? request.getExpirationDate() : request.getExpiresAt();
+        if (request.getExpirationDate() != null && request.getExpiresAt() != null
+                || expiry != null && (!expiry.isAfter(ZonedDateTime.now())
+                    || request.getActiveFrom() != null && !expiry.toInstant().isAfter(request.getActiveFrom()))
+                || request.getMaxClicks() != null && request.getMaxClicks() < 1)
+            throw new ApiFailure(400, "INVALID_LINK_LIMIT");
+        url.setExpirationDate(expiry);
+        url.setActiveFrom(request.getActiveFrom());
+        url.setMaxClicks(request.getMaxClicks());
+        url.setIosUrl(optionalTarget(request.getIosUrl()));
+        url.setAndroidUrl(optionalTarget(request.getAndroidUrl()));
+        url.setDesktopUrl(optionalTarget(request.getDesktopUrl()));
+        url.setFallbackUrl(optionalTarget(request.getFallbackUrl()));
+        String password = request.getPassword();
+        if (password != null) {
+            if (password.isBlank() || password.length() < 4 || password.getBytes(StandardCharsets.UTF_8).length > 72)
+                throw new ApiFailure(400, "INVALID_LINK_PASSWORD");
+            url.setPasswordHash(passwords.encode(password));
+        }
+    }
+
+    private String optionalTarget(String value) {
+        if (value != null) validateDestination(value);
+        return value;
     }
 
     private static RuntimeException duplicateOrOriginal(DataIntegrityViolationException ex) {
@@ -87,6 +139,7 @@ public class UrlServiceImpl implements UrlService {
 
     private void validateDestination(String value) {
         try {
+            if (value.length() > 2048) throw new ApiFailure(400, "URL_TOO_LONG");
             URI uri = URI.create(value);
             if (("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
                     && uri.getHost() != null && uri.getRawUserInfo() == null && uri.getPort() != 0 && uri.getPort() <= 65535
@@ -131,24 +184,53 @@ public class UrlServiceImpl implements UrlService {
     @Override
     @Transactional
     public String getOriginalUrlAndTrackClick(String shortCode) {
-        var cached = redirectCache.lookup(shortCode);
-        if (cached != null) {
-            if (clickTrackingService.trackIfCurrent(shortCode, cached)) return cached.destination();
-            redirectCache.invalidate(shortCode);
-        }
-        Url url = lockedLink(shortCode);
-        requireActive(url);
-        clickTrackingService.trackClick(url.getId());
-        redirectCache.remember(shortCode, new org.mhh.service.RedirectCache.Target(url.getId(), url.getOriginalUrl()));
-        return url.getOriginalUrl();
+        return resolve(shortCode, null, null, true);
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public String previewDestination(String shortCode) {
-        Url url = findByShortCode(shortCode);
-        requireActive(url);
-        return url.getOriginalUrl();
+        return resolve(shortCode, null, null, false);
+    }
+
+    @Override
+    @Transactional
+    public String resolve(String code, String agent, String password, boolean count) {
+        var cached = count && password == null ? redirectCache.lookup(code) : null;
+        if (cached != null) {
+            if (clickTrackingService.trackIfCurrent(code, cached)) return cached.destination();
+            redirectCache.invalidate(code);
+        }
+        Url url = count ? lockedLink(code) : findByShortCode(code);
+        if (!url.isEnabled() || url.getModerationState() == org.mhh.domain.ModerationState.DISABLED)
+            throw new ResponseStatusException(HttpStatus.GONE, "Link disabled");
+        if (url.getMaxClicks() != null && url.getClickCount() >= url.getMaxClicks())
+            throw new ApiFailure(410, "LINK_BURNED");
+        if (url.getActiveFrom() != null && url.getActiveFrom().isAfter(java.time.Instant.now()))
+            throw new ApiFailure(423, "LINK_SCHEDULED");
+        if (url.getPasswordHash() != null) {
+            if (password == null) throw new ApiFailure(403, "PASSWORD_REQUIRED");
+            if (password.getBytes(StandardCharsets.UTF_8).length > 72 || !passwords.matches(password, url.getPasswordHash()))
+                throw new ApiFailure(403, "INVALID_LINK_PASSWORD");
+        } else if (password != null) throw new ApiFailure(400, "PASSWORD_NOT_REQUIRED");
+        else if (!count && url.getMaxClicks() != null) throw new ApiFailure(403, "VISIT_REQUIRED");
+
+        Visitor visitor = Visitor.parse(agent);
+        String target = switch (visitor.os()) {
+            case "Android" -> url.getAndroidUrl();
+            case "iOS" -> url.getIosUrl();
+            default -> visitor.device().equals("Desktop") ? url.getDesktopUrl() : null;
+        };
+        if (target == null) target = url.getOriginalUrl();
+        boolean expired = url.getExpirationDate() != null && !url.getExpirationDate().isAfter(ZonedDateTime.now());
+        if (expired && url.getFallbackUrl() == null) throw new LinkExpiredException("This link has expired");
+        if (url.getFallbackUrl() != null && (expired || health.unavailable(target))) target = url.getFallbackUrl();
+        if (count) {
+            clickTrackingService.trackClick(url.getId());
+            if (url.getOwnerId() == null && url.getMaxClicks() == null)
+                redirectCache.remember(code, new org.mhh.service.RedirectCache.Target(url.getId(), target));
+        }
+        return target;
     }
 
     private Url lockedLink(String shortCode) {
@@ -156,15 +238,19 @@ public class UrlServiceImpl implements UrlService {
                 .orElseThrow(() -> new UrlNotFoundException("Short code not found: " + shortCode));
     }
 
-    private void requireActive(Url url) {
-        if (url.getModerationState() == org.mhh.domain.ModerationState.DISABLED) {
-            throw new ResponseStatusException(HttpStatus.GONE, "Link disabled");
-        }
-        if (url.getExpirationDate() != null && url.getExpirationDate().isBefore(ZonedDateTime.now())) {
-            log.debug("event=redirect_expired linkId={}", url.getId());
-            throw new LinkExpiredException("This link has expired on " + url.getExpirationDate());
-        }
-
+    @Override
+    @Transactional
+    @PreAuthorize("hasAnyRole('USER','ADMIN')")
+    public Url editPersonal(String code, org.mhh.dto.LinkPatch patch) {
+        Url url = lockedLink(code);
+        if (!owner().equals(url.getOwnerId())) throw new ApiFailure(404, "LINK_NOT_FOUND");
+        boolean clear = Boolean.TRUE.equals(patch.clearFallback());
+        if (clear && patch.fallbackUrl() != null || !clear && patch.originalUrl() == null
+                && patch.fallbackUrl() == null && patch.enabled() == null) throw new ApiFailure(400, "INVALID_PATCH");
+        if (patch.originalUrl() != null) url.setOriginalUrl(optionalTarget(patch.originalUrl()));
+        if (clear || patch.fallbackUrl() != null) url.setFallbackUrl(optionalTarget(patch.fallbackUrl()));
+        if (patch.enabled() != null) url.setEnabled(patch.enabled());
+        return url;
     }
 
     @Override
@@ -188,7 +274,7 @@ public class UrlServiceImpl implements UrlService {
         }
         if (destination != null && !destination.equals(url.getOriginalUrl())) {
             validateDestination(destination);
-            if (urlRepository.findByOriginalUrl(destination).isPresent()) {
+            if (urlRepository.findByOwnerIdIsNullAndOriginalUrl(destination).isPresent()) {
                 throw new DuplicateUrlException("That destination or alias is already in use.");
             }
             url.setOriginalUrl(destination);

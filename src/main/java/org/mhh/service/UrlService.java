@@ -19,6 +19,10 @@ public interface UrlService {
 
     CreatedLink createUrl(CreateUrlRequest request);
 
+    CreatedLink createPersonal(CreateUrlRequest request);
+    String resolve(String code, String agent, String password, boolean count);
+    Url editPersonal(String code, org.mhh.dto.LinkPatch patch);
+
     Url findByShortCode(String shortCode);
 
     String getOriginalUrlAndTrackClick(String shortCode);

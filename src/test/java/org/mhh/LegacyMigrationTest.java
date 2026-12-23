@@ -19,7 +19,7 @@ class LegacyMigrationTest {
             sql.executeUpdate("insert into url(id,short_code,click_count,workspace_id) values(1,'old',7,1)");
             sql.executeUpdate("insert into daily_click values(1,current_date,7)");
         }
-        assertEquals(2,Flyway.configure().dataSource(url,"sa","").load().migrate().migrationsExecuted);
+        assertEquals(3,Flyway.configure().dataSource(url,"sa","").load().migrate().migrationsExecuted);
         try (var db = DriverManager.getConnection(url,"sa",""); var sql = db.createStatement();
              var rows = sql.executeQuery("select w.*,d.clicks from owner_workspace w join url u on u.workspace_id=w.id "
                      + "join daily_click d on d.link_id=u.id where u.short_code='old'")) {
@@ -43,7 +43,7 @@ class LegacyMigrationTest {
         java.nio.file.Files.copy(directory.resolve("original.mv.db"), directory.resolve("restore.mv.db"));
         String restored = "jdbc:h2:file:" + directory.resolve("restore") + ";IFEXISTS=TRUE";
         var migration = Flyway.configure().dataSource(restored, "sa", "").load();
-        assertEquals(4, migration.migrate().migrationsExecuted);
+        assertEquals(5, migration.migrate().migrationsExecuted);
         migration.validate();
         assertEquals(0, Flyway.configure().dataSource(restored, "sa", "").load().migrate().migrationsExecuted);
         try (var db = DriverManager.getConnection(restored, "sa", ""); var sql = db.createStatement()) {

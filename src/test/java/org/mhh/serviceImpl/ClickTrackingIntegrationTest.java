@@ -24,13 +24,38 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 @DataJpaTest(showSql = false)
-@Import({UrlServiceImpl.class, ClickTrackingServiceImpl.class, org.mhh.service.RedirectCache.class})
+@Import({UrlServiceImpl.class, ClickTrackingServiceImpl.class, org.mhh.service.RedirectCache.class,
+        org.mhh.service.DestinationHealth.class, org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class ClickTrackingIntegrationTest {
     @Autowired UrlRepository repository;
     @Autowired UrlService service;
     @Autowired org.mhh.service.RedirectCache cache;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Test
+    void oneClickCannotBeSpentTwice() throws Exception {
+        var link = saveLink("one", null);
+        jdbc.update("update url set max_clicks=1 where id=?", link.getId());
+        var pool = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<Integer>> visits = new ArrayList<>();
+            for (int index = 0; index < 8; index++) visits.add(pool.submit(() -> {
+                try {
+                    service.getOriginalUrlAndTrackClick("one");
+                    return 1;
+                } catch (org.mhh.auth.ApiFailure failure) {
+                    assertEquals("LINK_BURNED", failure.getMessage());
+                    return 0;
+                }
+            }));
+            int successes = 0;
+            for (var visit : visits) successes += visit.get(10, TimeUnit.SECONDS);
+            assertEquals(1, successes);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
 
     @Test
     void concurrentRedirectsEachAddOneClick() throws Exception {

@@ -28,8 +28,7 @@ final class CredentialPolicy implements HandlerInterceptor {
             throw new ApiFailure(401, "INVALID_TOKEN");
         if (supplied.size() > 1 && !(claim && supplied.equals(Set.of(AUTH,KEY)))
                 && !(membership && supplied.equals(Set.of(KEY,LINK)))) throw conflict();
-        if (supplied.contains(AUTH) && (path.startsWith(ROOT + "/me")
-                || path.equals("/api/v1/urls") && request.getMethod().equals("POST")))
+        if (supplied.contains(AUTH) && path.startsWith(ROOT + "/me"))
             throw new ApiFailure(400, "WORKSPACE_CONTEXT_REQUIRED");
         if (supplied.contains(KEY) && !(claim || path.startsWith(ROOT + "/me")
                 || path.equals("/api/v1/urls") && request.getMethod().equals("POST")))

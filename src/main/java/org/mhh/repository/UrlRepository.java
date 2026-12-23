@@ -37,5 +37,5 @@ public interface UrlRepository extends JpaRepository<Url, Long> {
     @Query("select link.shortCode from Url link where link.moderationState = org.mhh.domain.ModerationState.REPORTED order by link.id")
     java.util.List<String> reportedCodes(org.springframework.data.domain.Pageable page);
     boolean existsByShortCode(String shortCode);
-    Optional<Url> findByOriginalUrl(String originalUrl);
+    Optional<Url> findByOwnerIdIsNullAndOriginalUrl(String originalUrl);
 }

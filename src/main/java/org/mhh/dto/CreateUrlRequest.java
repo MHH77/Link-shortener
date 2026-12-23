@@ -24,5 +24,21 @@ public class CreateUrlRequest {
 
     @Future(message = "Expiration date must be in the future.")
     private ZonedDateTime expirationDate;
+    private ZonedDateTime expiresAt;
+    private java.time.Instant activeFrom;
+    private Long maxClicks;
+    @lombok.ToString.Exclude
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+    private String password;
+    private String iosUrl;
+    private String androidUrl;
+    private String desktopUrl;
+    private String fallbackUrl;
+
+    public boolean usesPremium() {
+        return expiresAt != null || activeFrom != null || maxClicks != null || password != null
+                || iosUrl != null || androidUrl != null || desktopUrl != null || fallbackUrl != null
+                || expirationDate != null;
+    }
 
 }
