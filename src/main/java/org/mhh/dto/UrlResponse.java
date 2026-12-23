@@ -12,6 +12,7 @@ import java.time.ZonedDateTime;
 public class UrlResponse {
     private String originalUrl;
     private String shortUrl;
+    private String shortCode;
     private ZonedDateTime expirationDate;
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     private Long clickCount;

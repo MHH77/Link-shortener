@@ -23,6 +23,16 @@ public class RedirectCache {
         entries.put(code, target);
     }
 
+    public void rememberAfterCommit(String code, long id, String destination) {
+        org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                new org.springframework.transaction.support.TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        remember(code, new Target(id, destination));
+                    }
+                });
+    }
+
     public void invalidate(String code) {
         entries.invalidate(code);
     }

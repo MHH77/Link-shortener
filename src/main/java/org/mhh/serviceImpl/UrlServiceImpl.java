@@ -67,8 +67,9 @@ public class UrlServiceImpl implements UrlService {
             if (newUrl.getShortCode() != null) urlRepository.reserveAlias(newUrl.getShortCode());
             Url savedUrl = urlRepository.saveAndFlush(newUrl);
             if (savedUrl.getShortCode() == null) {
-                savedUrl.setShortCode(Base62Encoder.encode(savedUrl.getId() + idOffset));
+                savedUrl.setShortCode(Base62Encoder.encode(Math.addExact(savedUrl.getId(), idOffset)));
             }
+            redirectCache.rememberAfterCommit(savedUrl.getShortCode(), savedUrl.getId(), savedUrl.getOriginalUrl());
             log.info("event=link_created linkId={} customAlias={}", savedUrl.getId(), request.getAlias() != null);
             return new CreatedLink(savedUrl, token);
         } catch (DataIntegrityViolationException ex) {
@@ -88,7 +89,8 @@ public class UrlServiceImpl implements UrlService {
         try {
             URI uri = URI.create(value);
             if (("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
-                    && uri.getHost() != null && uri.getRawUserInfo() == null && uri.getPort() <= 65535) {
+                    && uri.getHost() != null && uri.getRawUserInfo() == null && uri.getPort() != 0 && uri.getPort() <= 65535
+                    && !value.matches("(?i).*%(0a|0d|00).*")) {
                 if (uri.getScheme().equalsIgnoreCase(publicOrigin.getScheme())
                         && hostName(uri).equalsIgnoreCase(hostName(publicOrigin))
                         && effectivePort(uri) == effectivePort(publicOrigin)) {
