@@ -19,6 +19,7 @@ public class ErrorResponse {
     public ErrorResponse(int status, String error, String message, String path) {
         this.timestamp = LocalDateTime.now(java.time.ZoneOffset.UTC);
         this.status = status;
+        this.code = org.springframework.http.HttpStatus.valueOf(status).name();
         this.error = error;
         this.message = message;
         this.path = path;

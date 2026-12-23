@@ -5,15 +5,15 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
-import java.util.HashMap;
+import java.util.ArrayDeque;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Component
 public final class WriteQuota implements HandlerInterceptor {
     private static final int MAX_CLIENTS = 10000;
-    private final Map<String, Integer> counts = new HashMap<>();
+    private final Map<String, ArrayDeque<Long>> counts = new LinkedHashMap<>(128, 0.75f, true);
     private final int limit;
-    private long window = -1;
 
     public WriteQuota(@Value("${app.writes-per-minute:30}") int limit) {
         if (limit < 1) throw new IllegalArgumentException("Write quota must be positive");
@@ -22,8 +22,10 @@ public final class WriteQuota implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        if (!"POST".equals(request.getMethod()) && !"PUT".equals(request.getMethod())) return true;
-        long wait = retryAfter(request.getRemoteAddr(), System.currentTimeMillis() / 1000);
+        if (java.util.Set.of("GET", "HEAD", "OPTIONS").contains(request.getMethod())) return true;
+        var actor = request.getUserPrincipal();
+        String key = actor == null ? "ip:" + request.getRemoteAddr() : "user:" + actor.getName();
+        long wait = retryAfter(key, System.currentTimeMillis() / 1000);
         if (wait == 0) return true;
         response.setStatus(429);
         response.setHeader("Retry-After", Long.toString(wait));
@@ -31,14 +33,17 @@ public final class WriteQuota implements HandlerInterceptor {
     }
 
     synchronized long retryAfter(String address, long second) {
-        long minute = second / 60;
-        if (minute != window) {
-            counts.clear();
-            window = minute;
+        var clients = counts.values().iterator();
+        while (clients.hasNext() && clients.next().getLast() <= second - 60) clients.remove();
+        var hits = counts.get(address);
+        if (hits == null) {
+            if (counts.size() >= MAX_CLIENTS) return 60;
+            hits = new ArrayDeque<>();
+            counts.put(address, hits);
         }
-        int count = counts.getOrDefault(address, 0);
-        if (count >= limit || (count == 0 && counts.size() >= MAX_CLIENTS)) return 60 - second % 60;
-        counts.put(address, count + 1);
+        while (!hits.isEmpty() && hits.getFirst() <= second - 60) hits.removeFirst();
+        if (hits.size() >= limit) return hits.getFirst() + 60 - second;
+        hits.addLast(second);
         return 0;
     }
 }

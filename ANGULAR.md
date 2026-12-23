@@ -45,7 +45,7 @@ a directory if subsequent standalone management is needed.
   Run daily in a maintenance window: `DELETE FROM login_session WHERE expires_at <= CURRENT_TIMESTAMP;`
   (cascades to refresh_token). Protect backups as credentials.
 - COOKIE_SECURE defaults false locally and must be true in prod (default there).
-  APP_CORS_ORIGIN=http://localhost:3000 locally; in prod set one exact HTTPS origin
+  APP_CORS_ORIGIN=http://localhost:4200 locally; in prod set one exact HTTPS origin
   without trailing slash, e.g. https://app.example.org, or leave empty for same-origin.
   AUTH_PER_MINUTE=20 per client IP per instance shared across auth POSTs and password PUT.
 - Before exposing traffic, supply INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD together

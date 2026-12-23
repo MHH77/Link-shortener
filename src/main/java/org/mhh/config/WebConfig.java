@@ -11,7 +11,7 @@ public class WebConfig implements WebMvcConfigurer {
     @org.springframework.beans.factory.annotation.Value("${AUTH_PER_MINUTE:20}")
     private int authLimit;
 
-    public WebConfig(WriteQuota writeQuota, @org.springframework.beans.factory.annotation.Value("${app.cors-origin:http://localhost:3000}") String allowedOrigin) {
+    public WebConfig(WriteQuota writeQuota, @org.springframework.beans.factory.annotation.Value("${app.cors-origin:http://localhost:4200}") String allowedOrigin) {
         this.writeQuota = writeQuota;
         this.allowedOrigin = allowedOrigin;
         if (allowedOrigin.contains("*") || allowedOrigin.contains(","))
@@ -29,7 +29,7 @@ public class WebConfig implements WebMvcConfigurer {
             }
         }).addPathPatterns("/api/v1/**", "/{code}");
         registry.addInterceptor(new CredentialPolicy()).addPathPatterns("/api/v1/**");
-        registry.addInterceptor(writeQuota).addPathPatterns("/api/v1/urls", "/api/v1/urls/*/reports", "/api/v1/workspaces",
+        registry.addInterceptor(writeQuota).addPathPatterns("/api/v1/links", "/api/v1/links/*", "/api/v1/links/*/verify", "/api/v1/urls", "/api/v1/urls/*/reports", "/api/v1/workspaces",
                 "/api/v1/workspaces/claim", "/api/v1/workspaces/*/links");
         registry.addInterceptor(new WriteQuota(authLimit)).addPathPatterns("/api/v1/auth/**", "/api/v1/users/me/password");
     }

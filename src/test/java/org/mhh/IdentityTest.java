@@ -115,7 +115,7 @@ class IdentityTest extends AccountFixture {
 
     @Test void browserGuardAndQuota() throws Exception {
         send(post(AUTH+"refresh"),403);
-        var preflight = send(options(AUTH+"login").header("Origin","http://localhost:3000")
+        var preflight = send(options(AUTH+"login").header("Origin","http://localhost:4200")
                 .header("Access-Control-Request-Method","POST").header("Access-Control-Request-Headers","X-CSRF-Guard"),200);
         assertEquals("true",preflight.getHeader("Access-Control-Allow-Credentials"));
         send(auth("refresh").header("Origin","https://unexpected.example"),403);

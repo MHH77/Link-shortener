@@ -78,7 +78,7 @@ class LinkApiTest {
     }
 
     @Test void browserContractAllowsOnlyConfiguredOrigin() throws Exception {
-        String origin = "http://localhost:3000";
+        String origin = "http://localhost:4200";
         String review = "/api/v1/moderation/links/@review";
         api.perform(options(review).header("Origin", origin).header("Access-Control-Request-Method", "PUT")
                 .header("Access-Control-Request-Headers", "X-Moderator-Token"))

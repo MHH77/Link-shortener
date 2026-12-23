@@ -29,18 +29,20 @@ public class SwaggerConfig {
                         operation.addSecurityItem(new SecurityRequirement());
                 }
             }
-            if (path.contains("/users") || path.endsWith("/logout-all")) security.addList("bearer");
+            if (path.equals("/api/v1/links") && operation == item.getPost())
+                operation.addSecurityItem(new SecurityRequirement());
+            if (path.startsWith("/api/v1/links") && !path.endsWith("/verify")
+                    || path.startsWith("/api/v1/dashboard") || path.contains("/users") || path.endsWith("/logout-all")) security.addList("bearer");
             if (path.startsWith("/api/v1/auth/")) security.addList("csrfGuard");
             if (path.endsWith("/refresh") || path.endsWith("/logout")) security.addList("refreshCookie");
-            if (!security.isEmpty()) {
+            if (!security.isEmpty())
                 operation.addSecurityItem(security);
-                for (int status : new int[]{400,401,403,404,409,429}) {
+            for (int status : new int[]{400,401,403,404,409,410,429}) {
                     operation.getResponses().putIfAbsent(Integer.toString(status), new ApiResponse()
                             .description(org.springframework.http.HttpStatus.valueOf(status).getReasonPhrase())
                             .content(new io.swagger.v3.oas.models.media.Content().addMediaType("application/json",
                                     new io.swagger.v3.oas.models.media.MediaType().schema(
                                             new io.swagger.v3.oas.models.media.Schema<>().$ref("#/components/schemas/ErrorResponse")))));
-                }
             }
         }));
     }
@@ -61,8 +63,6 @@ public class SwaggerConfig {
                                 .in(SecurityScheme.In.COOKIE).name("refresh")))
                 .info(new Info().title("Link Shortener API")
                         .version("1.0")
-                        .description("API for shortening URLs")
-                        .termsOfService("http://swagger.io/terms/")
-                        .license(new License().name("Apache 2.0").url("http://springdoc.org")));
+                        .description("Send X-CSRF-Guard: 1 for auth POSTs. Use bearer JWTs for account operations."));
     }
 }

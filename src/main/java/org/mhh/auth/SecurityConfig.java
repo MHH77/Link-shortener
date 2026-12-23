@@ -67,6 +67,9 @@ class SecurityConfig {
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(token -> new JwtAuthenticationToken(token,
                                 List.of(new SimpleGrantedAuthority("ROLE_" + token.getClaimAsString("role")))))))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/features").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/links", "/api/v1/links/*/verify").permitAll()
+                        .requestMatchers("/api/v1/links/**", "/api/v1/dashboard/**").hasAnyRole("USER","ADMIN")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/workspaces").permitAll()
                         .requestMatchers("/api/v1/workspaces/me", "/api/v1/workspaces/me/**").permitAll()
