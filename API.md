@@ -28,12 +28,34 @@ a click limit, password, launch lock or moderation.
 Bearer only, scoped to the current account:
 
 - GET /links?page=0&size=20 (1–100), GET /links/{code}, GET /dashboard/summary.
-- PATCH /links/{code} accepts originalUrl, fallbackUrl, clearFallback or enabled;
+- PATCH /links/{code} accepts the personal edits below;
   DELETE /links/{code} returns 204.
 - GET /links/{code}/analytics returns lifetime clicks, up to 30 UTC days and
   asynchronous 90-day unique estimates and breakdowns (top 100 referrers).
 - GET /links/{code}/qr.png or /qr.svg encodes the short URL.
 
+
+### Personal edits
+
+`PATCH /api/v1/links/{code}` with application/json and Authorization: Bearer (own
+USER or ADMIN links only; no cookie, CSRF guard or key headers). Keep the @ prefix.
+Send only changes. Missing or null values and false clear flags do nothing.
+At least one change is required. Setting and clearing the same field conflicts.
+All edits commit together; the code, counters, moderation and click budget survive.
+Existing originalUrl, fallbackUrl, clearFallback and enabled (including false) still work.
+
+Set or rotate with `{"password":"sample-pin-8246"}`, remove with `{"clearPassword":true}`.
+Like creation, use a nonblank string of at least four UTF-16 units, at most
+72 UTF-8 bytes, untrimmed. Only a BCrypt hash is stored. The next protected
+visit requires the new password; removal makes ordinary redirects possible again.
+
+200 no-store, existing UrlResponse (expirationDate nullable, clickCount integer):
+`{"shortCode":"@protect","shortUrl":"http://localhost:7070/@protect","originalUrl":"https://example.org/start","expirationDate":null,"clickCount":0}`.
+Discard password input and reload GET /api/v1/links/{code} for passwordProtected
+and full settings. 400 INVALID_PATCH (empty/conflict), INVALID_LINK_PASSWORD
+(password rules), VALIDATION_FAILED (malformed input), CONFLICTING_CREDENTIALS
+(mixed headers); 401 missing/invalid bearer; 404 LINK_NOT_FOUND for missing
+or foreign codes; 429 RATE_LIMIT_EXCEEDED with Retry-After seconds.
 
 ## Identity API
 

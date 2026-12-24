@@ -283,11 +283,12 @@ Every `/auth` POST requires **`X-CSRF-Guard: 1`**. Supply a nonblank display nam
 |---|---|---|---|
 | POST | `/links/{code}/verify` | Link password, no JWT needed | Return the chosen destination and count a visit |
 | GET | `/links/{code}` | Bearer | Owner detail including routing, limits, `passwordProtected`, `enabled` and status |
-| PATCH | `/links/{code}` | Bearer | Change `originalUrl`, `fallbackUrl`, `clearFallback` or `enabled`; code stays fixed |
+| PATCH | `/links/{code}` | Bearer | Edit destinations, enabled state or password; see [personal edits](API.md#personal-edits) |
 | DELETE | `/links/{code}` | Bearer | Delete the link, 204 |
 | GET | `/links/{code}/qr.svg`, `/links/{code}/qr.png` | Bearer | Return SVG or PNG encoding the short URL |
 
-Send `{"enabled":false}` to pause, `{"enabled":true}` to resume, or `{"clearFallback":true}` to remove a backup. Do not combine removal with a new backup. Routing overrides, launch, expiry, password and click budget are creation-only for personal links.
+Send `{"enabled":false}` to pause, `{"enabled":true}` to resume, or `{"clearFallback":true}` to remove a backup. Do not combine removal with a new backup. Use `password` to set or rotate protection and `clearPassword:true` to remove it.
+Routing overrides, launch, expiry and click budget are creation-only for personal links.
 
 ### Analytics and dashboard
 

@@ -119,12 +119,15 @@ public class UrlServiceImpl implements UrlService {
         url.setAndroidUrl(optionalTarget(request.getAndroidUrl()));
         url.setDesktopUrl(optionalTarget(request.getDesktopUrl()));
         url.setFallbackUrl(optionalTarget(request.getFallbackUrl()));
-        String password = request.getPassword();
-        if (password != null) {
-            if (password.isBlank() || password.length() < 4 || password.getBytes(StandardCharsets.UTF_8).length > 72)
-                throw new ApiFailure(400, "INVALID_LINK_PASSWORD");
-            url.setPasswordHash(passwords.encode(password));
-        }
+        url.setPasswordHash(encodeLinkPassword(request.getPassword()));
+    }
+
+    private String encodeLinkPassword(String password) {
+        if (password == null) return null;
+        if (password.isBlank() || password.length() < 4 || password.length() > 72
+                || password.getBytes(StandardCharsets.UTF_8).length > 72)
+            throw new ApiFailure(400, "INVALID_LINK_PASSWORD");
+        return passwords.encode(password);
     }
 
     private String optionalTarget(String value) {
@@ -245,14 +248,18 @@ public class UrlServiceImpl implements UrlService {
     @Transactional
     @PreAuthorize("hasAnyRole('USER','ADMIN')")
     public Url editPersonal(String code, org.mhh.dto.LinkPatch patch) {
-        Url url = lockedLink(code);
-        if (!owner().equals(url.getOwnerId())) throw new ApiFailure(404, "LINK_NOT_FOUND");
+        Url url = urlRepository.findForUpdateByOwnerIdAndShortCode(owner(), code)
+                .orElseThrow(() -> new ApiFailure(404, "LINK_NOT_FOUND"));
         boolean clear = Boolean.TRUE.equals(patch.clearFallback());
-        if (clear && patch.fallbackUrl() != null || !clear && patch.originalUrl() == null
-                && patch.fallbackUrl() == null && patch.enabled() == null) throw new ApiFailure(400, "INVALID_PATCH");
+        if (clear && patch.fallbackUrl() != null || Boolean.TRUE.equals(patch.clearPassword()) && patch.password() != null)
+            throw new ApiFailure(400, "INVALID_PATCH");
+        if (!clear && patch.originalUrl() == null && patch.fallbackUrl() == null
+                && patch.enabled() == null && !patch.changesPassword())
+            throw new ApiFailure(400, "INVALID_PATCH");
         if (patch.originalUrl() != null) url.setOriginalUrl(optionalTarget(patch.originalUrl()));
         if (clear || patch.fallbackUrl() != null) url.setFallbackUrl(optionalTarget(patch.fallbackUrl()));
         if (patch.enabled() != null) url.setEnabled(patch.enabled());
+        if (patch.changesPassword()) url.setPasswordHash(encodeLinkPassword(patch.password()));
         return url;
     }
 
