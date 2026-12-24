@@ -250,17 +250,28 @@ public class UrlServiceImpl implements UrlService {
     public Url editPersonal(String code, org.mhh.dto.LinkPatch patch) {
         Url url = urlRepository.findForUpdateByOwnerIdAndShortCode(owner(), code)
                 .orElseThrow(() -> new ApiFailure(404, "LINK_NOT_FOUND"));
-        boolean clear = Boolean.TRUE.equals(patch.clearFallback());
-        if (clear && patch.fallbackUrl() != null || Boolean.TRUE.equals(patch.clearPassword()) && patch.password() != null)
-            throw new ApiFailure(400, "INVALID_PATCH");
-        if (!clear && patch.originalUrl() == null && patch.fallbackUrl() == null
-                && patch.enabled() == null && !patch.changesPassword())
+        boolean fallback = requested(patch.fallbackUrl(), patch.clearFallback());
+        boolean ios = requested(patch.iosUrl(), patch.clearIos());
+        boolean android = requested(patch.androidUrl(), patch.clearAndroid());
+        boolean desktop = requested(patch.desktopUrl(), patch.clearDesktop());
+        boolean password = requested(patch.password(), patch.clearPassword());
+        if (patch.originalUrl() == null && patch.enabled() == null
+                && !fallback && !ios && !android && !desktop && !password)
             throw new ApiFailure(400, "INVALID_PATCH");
         if (patch.originalUrl() != null) url.setOriginalUrl(optionalTarget(patch.originalUrl()));
-        if (clear || patch.fallbackUrl() != null) url.setFallbackUrl(optionalTarget(patch.fallbackUrl()));
+        if (fallback) url.setFallbackUrl(optionalTarget(patch.fallbackUrl()));
+        if (ios) url.setIosUrl(optionalTarget(patch.iosUrl()));
+        if (android) url.setAndroidUrl(optionalTarget(patch.androidUrl()));
+        if (desktop) url.setDesktopUrl(optionalTarget(patch.desktopUrl()));
         if (patch.enabled() != null) url.setEnabled(patch.enabled());
-        if (patch.changesPassword()) url.setPasswordHash(encodeLinkPassword(patch.password()));
+        if (password) url.setPasswordHash(encodeLinkPassword(patch.password()));
         return url;
+    }
+
+    private static boolean requested(Object value, Boolean clear) {
+        if (!Boolean.TRUE.equals(clear)) return value != null;
+        if (value != null) throw new ApiFailure(400, "INVALID_PATCH");
+        return true;
     }
 
     @Override

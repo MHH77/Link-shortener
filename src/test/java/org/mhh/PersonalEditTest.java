@@ -18,6 +18,31 @@ class PersonalEditTest extends AccountFixture {
         });
     }
 
+    @Test void deviceRoutesAreIndependentAndAtomic() throws Exception {
+        var owner = signup("edit-routing");
+        var stranger = signup("edit-routing-other");
+        String path = LINKS + "/@devices";
+        send(body(owner.use(post(LINKS)),Map.of("alias","devices","originalUrl",PRIMARY)),201);
+        var routes = Map.of("iosUrl",PRIMARY+"/ios","androidUrl",PRIMARY+"/android","desktopUrl",PRIMARY+"/web");
+        send(body(stranger.use(patch(path)),routes),404);
+        send(body(owner.use(patch(path)),routes),200);
+        for (var entry : Map.of("iPhone","iosUrl","Android","androidUrl","Windows","desktopUrl").entrySet()) {
+            var visit = send(get("/@devices").header("User-Agent",entry.getKey()),302);
+            assertEquals(routes.get(entry.getValue()),visit.getHeader("Location"));
+        }
+        send(body(owner.use(patch(path)),Map.of("clearIos",true,"iosUrl",PRIMARY)),400);
+        send(body(owner.use(patch(path)),Map.of("clearIos",true,"desktopUrl","http://localhost:7070/@devices")),400);
+        send(body(owner.use(patch(path)),Map.of("androidUrl","file:///invalid")),400);
+        assertEquals(PRIMARY+"/ios",send(get("/@devices").header("User-Agent","iPad"),302).getHeader("Location"));
+        send(body(owner.use(patch(path)),Map.of("clearIos",true,"androidUrl",PRIMARY+"/v2")),200);
+        assertEquals(PRIMARY,send(get("/@devices").header("User-Agent","iPhone"),302).getHeader("Location"));
+        var detail = read(send(owner.use(get(path)),200));
+        assertTrue(detail.required("iosUrl").isNull());
+        assertEquals(PRIMARY+"/v2",detail.required("androidUrl").asText());
+        assertEquals(PRIMARY+"/web",detail.required("desktopUrl").asText());
+        assertEquals(5,detail.required("clickCount").asLong());
+    }
+
     @Test void passwordLifecyclePreservesVisitsAndPrivacy() throws Exception {
         var owner = signup("edit-password");
         var other = signup("edit-stranger");

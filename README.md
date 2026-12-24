@@ -288,7 +288,8 @@ Every `/auth` POST requires **`X-CSRF-Guard: 1`**. Supply a nonblank display nam
 | GET | `/links/{code}/qr.svg`, `/links/{code}/qr.png` | Bearer | Return SVG or PNG encoding the short URL |
 
 Send `{"enabled":false}` to pause, `{"enabled":true}` to resume, or `{"clearFallback":true}` to remove a backup. Do not combine removal with a new backup. Use `password` to set or rotate protection and `clearPassword:true` to remove it.
-Routing overrides, launch, expiry and click budget are creation-only for personal links.
+Edit iosUrl, androidUrl and desktopUrl independently; clearIos, clearAndroid and clearDesktop restore primary routing.
+Launch, expiry and click budget are creation-only for personal links.
 
 ### Analytics and dashboard
 

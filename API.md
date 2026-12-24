@@ -49,6 +49,14 @@ Like creation, use a nonblank string of at least four UTF-16 units, at most
 72 UTF-8 bytes, untrimmed. Only a BCrypt hash is stored. The next protected
 visit requires the new password; removal makes ordinary redirects possible again.
 
+Device overrides: `{"iosUrl":"https://example.org/ios","androidUrl":"https://example.org/v2","clearDesktop":true}`.
+Pair iosUrl, androidUrl, desktopUrl with clearIos, clearAndroid, clearDesktop
+respectively. Each URL must be absolute HTTP(S), at most 2048 characters, without
+credentials, encoded CR/LF/NUL or the public shortener origin (400 VALIDATION_FAILED;
+an overlong target may return URL_TOO_LONG). Clearing restores originalUrl for
+that device. Existing fallback, password and visit limits still apply. Reload
+detail for the three nullable URL strings; editing never spends a visit.
+
 200 no-store, existing UrlResponse (expirationDate nullable, clickCount integer):
 `{"shortCode":"@protect","shortUrl":"http://localhost:7070/@protect","originalUrl":"https://example.org/start","expirationDate":null,"clickCount":0}`.
 Discard password input and reload GET /api/v1/links/{code} for passwordProtected
