@@ -24,6 +24,9 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.HexFormat;
 import java.util.UUID;
@@ -255,9 +258,12 @@ public class UrlServiceImpl implements UrlService {
         boolean android = requested(patch.androidUrl(), patch.clearAndroid());
         boolean desktop = requested(patch.desktopUrl(), patch.clearDesktop());
         boolean password = requested(patch.password(), patch.clearPassword());
+        boolean start = requested(patch.activeFrom(), patch.clearActiveFrom());
+        boolean end = requested(patch.expiresAt(), patch.clearExpiration());
         if (patch.originalUrl() == null && patch.enabled() == null
-                && !fallback && !ios && !android && !desktop && !password)
+                && !fallback && !ios && !android && !desktop && !password && !start && !end)
             throw new ApiFailure(400, "INVALID_PATCH");
+        if (start || end) reschedule(url, patch, start, end);
         if (patch.originalUrl() != null) url.setOriginalUrl(optionalTarget(patch.originalUrl()));
         if (fallback) url.setFallbackUrl(optionalTarget(patch.fallbackUrl()));
         if (ios) url.setIosUrl(optionalTarget(patch.iosUrl()));
@@ -266,6 +272,33 @@ public class UrlServiceImpl implements UrlService {
         if (patch.enabled() != null) url.setEnabled(patch.enabled());
         if (password) url.setPasswordHash(encodeLinkPassword(patch.password()));
         return url;
+    }
+
+    private static void reschedule(Url url, org.mhh.dto.LinkPatch patch, boolean start, boolean end) {
+        Instant launch = start ? timestamp(patch.activeFrom()) : url.getActiveFrom();
+        ZonedDateTime expiry = url.getExpirationDate();
+        if (end) {
+            Instant instant = timestamp(patch.expiresAt());
+            if (instant != null && !instant.isAfter(Instant.now()))
+                throw new ApiFailure(400, "INVALID_LINK_LIMIT");
+            expiry = instant == null ? null : instant.atZone(ZoneOffset.UTC);
+        }
+        if (launch != null && expiry != null && !expiry.toInstant().isAfter(launch))
+            throw new ApiFailure(400, "INVALID_LINK_LIMIT");
+        url.setActiveFrom(launch);
+        url.setExpirationDate(expiry);
+    }
+
+    private static Instant timestamp(String value) {
+        if (value == null) return null;
+        try {
+            var parsed = OffsetDateTime.parse(value);
+            if (parsed.getYear() < 1 || parsed.getYear() > 9999 || parsed.getNano() % 1000 != 0)
+                throw new ApiFailure(400, "VALIDATION_FAILED");
+            return parsed.toInstant();
+        } catch (java.time.format.DateTimeParseException invalid) {
+            throw new ApiFailure(400, "VALIDATION_FAILED");
+        }
     }
 
     private static boolean requested(Object value, Boolean clear) {

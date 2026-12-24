@@ -18,6 +18,67 @@ class PersonalEditTest extends AccountFixture {
         });
     }
 
+    @Test void scheduleUsesMergedBoundsAndCannotResetACap() throws Exception {
+        var owner = signup("edit-window");
+        String path = LINKS + "/@window";
+        send(body(owner.use(post(LINKS)),Map.of("alias","window","originalUrl",PRIMARY,"maxClicks",1)),201);
+        String start = "2098-01-01T03:30:00+03:30";
+        String end = "2099-01-01T00:00:00Z";
+        var window = Map.of("activeFrom",start,"expiresAt",end);
+        send(body(signup("edit-foreign").use(patch(path)),window),404);
+        send(body(owner.use(patch(path)),window),200);
+        send(get("/@window"),423);
+        var detail = read(send(owner.use(get(path)),200));
+        assertEquals("2098-01-01T00:00:00Z",detail.required("activeFrom").asText());
+        assertEquals("SCHEDULED",detail.required("status").asText());
+        for (var invalid : java.util.List.of(Map.of("activeFrom",end,"enabled",false),
+                Map.of("expiresAt","2098-01-01T00:00:00Z"),Map.of("expiresAt","2001-01-01T00:00:00Z"),
+                Map.of("expiresAt",end,"clearExpiration",true),Map.of("activeFrom","2098-01-01T00:00:00"),
+                Map.of("clearActiveFrom",false),Map.of("activeFrom","2098-01-01T00:00:00.0000001Z")))
+            send(body(owner.use(patch(path)),invalid),400);
+        assertEquals(detail,read(send(owner.use(get(path)),200)));
+        send(body(owner.use(patch(path)),Map.of("clearActiveFrom",true)),200);
+        assertEquals(PRIMARY,send(get("/@window"),302).getHeader("Location"));
+        var cleared = read(send(body(owner.use(patch(path)),Map.of("clearExpiration",true)),200));
+        assertTrue(cleared.required("expirationDate").isNull());
+        send(get("/@window"),410);
+    }
+
+    @Test void simultaneousEditsPreserveIndependentSettings() throws Exception {
+        var owner = signup("edit-concurrent");
+        String path = LINKS + "/@parallel";
+        send(body(owner.use(post(LINKS)),Map.of("alias","parallel","originalUrl",PRIMARY)),201);
+        var workers = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var gate = new java.util.concurrent.CyclicBarrier(2);
+        try {
+            var tasks = java.util.List.of(Map.of("expiresAt","2099-01-01T00:00:00Z"),Map.of("iosUrl",PRIMARY+"/ios"))
+                    .stream().map(change -> workers.submit(() -> {
+                        gate.await(5,java.util.concurrent.TimeUnit.SECONDS);
+                        return send(body(owner.use(patch(path)),change),200);
+                    })).toList();
+            for (var task : tasks) task.get(10,java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            workers.shutdownNow();
+        }
+        var detail = read(send(owner.use(get(path)),200));
+        assertEquals("2099-01-01T00:00:00Z",detail.required("expiresAt").asText());
+        assertEquals(PRIMARY+"/ios",detail.required("iosUrl").asText());
+    }
+
+    @Test void browserAndGeneratedContract() throws Exception {
+        String origin = "http://localhost:4200";
+        var allowed = send(options(LINKS+"/@window").header("Origin",origin)
+                .header("Access-Control-Request-Method","PATCH")
+                .header("Access-Control-Request-Headers","authorization,content-type"),200);
+        assertEquals(origin,allowed.getHeader("Access-Control-Allow-Origin"));
+        var spec = read(send(get("/v3/api-docs"),200));
+        assertTrue(spec.at("/paths/~1api~1v1~1links~1{code}/patch/security/0").has("bearer"));
+        var fields = spec.at("/components/schemas/LinkPatch/properties");
+        assertTrue(fields.at("/password/writeOnly").asBoolean());
+        assertEquals("date-time",fields.at("/expiresAt/format").asText());
+        assertTrue(fields.has("clearAndroid"));
+    }
+
     @Test void deviceRoutesAreIndependentAndAtomic() throws Exception {
         var owner = signup("edit-routing");
         var stranger = signup("edit-routing-other");

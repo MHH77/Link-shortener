@@ -289,7 +289,8 @@ Every `/auth` POST requires **`X-CSRF-Guard: 1`**. Supply a nonblank display nam
 
 Send `{"enabled":false}` to pause, `{"enabled":true}` to resume, or `{"clearFallback":true}` to remove a backup. Do not combine removal with a new backup. Use `password` to set or rotate protection and `clearPassword:true` to remove it.
 Edit iosUrl, androidUrl and desktopUrl independently; clearIos, clearAndroid and clearDesktop restore primary routing.
-Launch, expiry and click budget are creation-only for personal links.
+Reschedule with activeFrom and expiresAt, or remove bounds with clearActiveFrom and clearExpiration.
+The click budget remains creation-only for personal links.
 
 ### Analytics and dashboard
 

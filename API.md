@@ -57,6 +57,16 @@ an overlong target may return URL_TOO_LONG). Clearing restores originalUrl for
 that device. Existing fallback, password and visit limits still apply. Reload
 detail for the three nullable URL strings; editing never spends a visit.
 
+Schedule: `{"activeFrom":"2030-04-01T03:30:00+03:30","expiresAt":"2030-05-01T00:00:00Z"}`
+or `{"clearActiveFrom":true,"clearExpiration":true}`. ISO offset timestamps
+(Z or explicit offset, years 0001–9999, max 40 characters, microsecond precision).
+Start inclusive (past allowed); new end exclusive, strictly future and after
+the resulting start, including any retained bound. Invalid format: 400
+VALIDATION_FAILED; invalid order or past end: 400 INVALID_LINK_LIMIT.
+Compare instants in UTC. A future launch blocks visits (423); expiry triggers
+fallback or 410. Clearing a bound never restores a spent visit. Detail returns
+activeFrom and expiresAt as nullable instants; PATCH returns expirationDate.
+
 200 no-store, existing UrlResponse (expirationDate nullable, clickCount integer):
 `{"shortCode":"@protect","shortUrl":"http://localhost:7070/@protect","originalUrl":"https://example.org/start","expirationDate":null,"clickCount":0}`.
 Discard password input and reload GET /api/v1/links/{code} for passwordProtected
