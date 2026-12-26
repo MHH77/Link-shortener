@@ -13,6 +13,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 
 @Service
@@ -84,6 +85,10 @@ public class Dashboard {
         long unique = db.queryForObject("select count(distinct visitor_id) from click_visit where link_id=?", Long.class,id);
         return new Report(link.getClickCount(),unique,counts(id,"os"),counts(id,"device"),
                 counts(id,"browser"),counts(id,"referrer"),analytics.recent(id));
+    }
+
+    public LinkAnalytics.Report daily(LocalDate from, LocalDate to) {
+        return analytics.personalReport(owner(), from, to);
     }
 
     private Map<String,Long> counts(long id, String column) {

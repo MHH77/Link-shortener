@@ -3,6 +3,7 @@ package org.mhh.service;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -28,6 +29,15 @@ public class LinkAnalytics {
                 where u.workspace_id = ? and d.click_day between ? and ?
                 group by d.click_day
                 """, workspaceId, from, to);
+    }
+
+    public Report personalReport(UUID ownerId, LocalDate from, LocalDate to) {
+        return queryReport("""
+                select d.click_day, sum(d.clicks)
+                from url u join daily_click d on d.link_id = u.id
+                where u.owner_id = ? and d.click_day between ? and ?
+                group by d.click_day
+                """, ownerId, from, to);
     }
 
     public record RankedLink(String shortCode, long clicks) {}
@@ -58,7 +68,7 @@ public class LinkAnalytics {
         }
     }
 
-    private Report queryReport(String sql, long scopeId, LocalDate from, LocalDate to) {
+    private Report queryReport(String sql, Object scopeId, LocalDate from, LocalDate to) {
         validateRange(from, to);
         var counts = new java.util.HashMap<LocalDate, Long>();
         jdbc.query(sql,

@@ -1,7 +1,10 @@
 package org.mhh.controller;
 
 import lombok.RequiredArgsConstructor;
+import io.swagger.v3.oas.annotations.Operation;
+import java.time.LocalDate;
 import org.mhh.service.Dashboard;
+import org.mhh.service.LinkAnalytics;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,6 +16,12 @@ public class DashboardController {
 
     @GetMapping("/dashboard/summary")
     public Dashboard.Summary summary() { return dashboard.summary(); }
+
+    @Operation(summary="Daily clicks across current personal links", description="Inclusive ISO dates within the last 30 UTC days. Returns all days, including zeroes, oldest first.")
+    @GetMapping("/dashboard/analytics/report")
+    public LinkAnalytics.Report daily(@RequestParam LocalDate from, @RequestParam LocalDate to) {
+        return dashboard.daily(from, to);
+    }
 
     @GetMapping("/links")
     public Dashboard.Page list(@RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size) {

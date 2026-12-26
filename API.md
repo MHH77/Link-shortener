@@ -35,6 +35,24 @@ Bearer only, scoped to the current account:
 - GET /links/{code}/qr.png or /qr.svg encodes the short URL.
 
 
+### Personal date-range analytics
+
+`GET /api/v1/dashboard/analytics/report?from=2026-12-24&to=2026-12-25`
+returns exact recorded clicks across the caller's current personal links, regardless
+of link status. Deleted, guest and workspace links (even in an owned workspace)
+do not contribute. Both ISO dates are required, inclusive and ordered, within
+today and the preceding 29 UTC dates. Send calendar dates, not local timestamps.
+
+Example 200 JSON: `{"from":"2026-12-24","to":"2026-12-25","totalClicks":3,"days":[{"day":"2026-12-24","clicks":3},{"day":"2026-12-25","clicks":0}]}`.
+Render `days` directly: every selected date appears once, oldest first, even for
+empty accounts. `totalClicks` is the sum for the selection, not lifetime clicks.
+
+Personal reports are read-only GETs: USER/ADMIN bearer, own data only; no body,
+pagination, cookies, CSRF guard or key headers. `Cache-Control: no-store`.
+400 `VALIDATION_FAILED` for missing/invalid dates or range; 400
+`CONFLICTING_CREDENTIALS` for mixed credentials; 401 for missing/invalid bearer.
+Existing summary, link analytics and workspace endpoints remain unchanged.
+
 ### Personal edits
 
 `PATCH /api/v1/links/{code}` with application/json and Authorization: Bearer (own
