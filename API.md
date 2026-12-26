@@ -53,6 +53,15 @@ pagination, cookies, CSRF guard or key headers. `Cache-Control: no-store`.
 `CONFLICTING_CREDENTIALS` for mixed credentials; 401 for missing/invalid bearer.
 Existing summary, link analytics and workspace endpoints remain unchanged.
 
+`GET /api/v1/dashboard/analytics/top-links?from=2026-12-24&to=2026-12-25&limit=10`
+uses the same bearer, scope, date rules, headers and errors. Optional integer
+`limit` is 1–50, default 10; invalid bounds or type return 400 `VALIDATION_FAILED`.
+Example 200 JSON: `[{"shortCode":"@winter","clicks":2},{"shortCode":"@guide","clicks":1}]`.
+Only codes with recorded clicks in the selected period appear, in descending
+click order then ascending code order for ties. No matches returns `[]`.
+Use the returned order and keep the `@` in aliases. Do not sum a limited
+ranking to populate the chart total; use `dashboard/analytics/report` instead.
+
 ### Personal edits
 
 `PATCH /api/v1/links/{code}` with application/json and Authorization: Bearer (own

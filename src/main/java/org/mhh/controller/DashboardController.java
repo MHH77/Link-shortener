@@ -3,6 +3,7 @@ package org.mhh.controller;
 import lombok.RequiredArgsConstructor;
 import io.swagger.v3.oas.annotations.Operation;
 import java.time.LocalDate;
+import java.util.List;
 import org.mhh.service.Dashboard;
 import org.mhh.service.LinkAnalytics;
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,13 @@ public class DashboardController {
     @GetMapping("/dashboard/analytics/report")
     public LinkAnalytics.Report daily(@RequestParam LocalDate from, @RequestParam LocalDate to) {
         return dashboard.daily(from, to);
+    }
+
+    @Operation(summary="Rank visited personal links", description="Inclusive dates in the last 30 UTC days; limit 1-50 (default 10). Clicks descending, then code ascending.")
+    @GetMapping("/dashboard/analytics/top-links")
+    public List<LinkAnalytics.RankedLink> ranking(@RequestParam LocalDate from, @RequestParam LocalDate to,
+                                                   @RequestParam(defaultValue="10") int limit) {
+        return dashboard.ranking(from, to, limit);
     }
 
     @GetMapping("/links")

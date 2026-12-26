@@ -91,6 +91,10 @@ public class Dashboard {
         return analytics.personalReport(owner(), from, to);
     }
 
+    public List<LinkAnalytics.RankedLink> ranking(LocalDate from, LocalDate to, int limit) {
+        return analytics.personalTopLinks(owner(), from, to, limit);
+    }
+
     private Map<String,Long> counts(long id, String column) {
         Map<String,Long> counts = new LinkedHashMap<>();
         db.query("select " + column + ",count(*) from click_visit where link_id=? group by " + column

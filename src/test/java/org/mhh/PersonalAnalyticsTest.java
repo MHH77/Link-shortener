@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 class PersonalAnalyticsTest extends AccountFixture {
     private static final String DAILY = "/api/v1/dashboard/analytics/report";
+    private static final String TOP = "/api/v1/dashboard/analytics/top-links";
     private final LocalDate today = LocalDate.now(ZoneOffset.UTC);
 
     @Override MockHttpServletRequestBuilder auth(String path) {
@@ -26,6 +27,26 @@ class PersonalAnalyticsTest extends AccountFixture {
 
     private void clicks(String alias, LocalDate day, int count) {
         assertEquals(1,db.update("insert into daily_click select id,?,? from url where short_code=?",day,count,"@"+alias));
+    }
+
+    @Test void rankingUsesPeriodSumsAndStableCutoff() throws Exception {
+        var user = signup("ranker");
+        var other = signup("ranker-other");
+        var first = today.minusDays(1);
+        assertEquals(json.createArrayNode(),read(send(user.use(range(TOP,first,today)),200)));
+        create(user,"rank-b"); create(user,"rank-a"); create(user,"rank-c"); create(other,"rank-x");
+        clicks("rank-b",first,4); clicks("rank-a",first,1); clicks("rank-a",today,3);
+        clicks("rank-c",first.minusDays(1),8); clicks("rank-x",first,9);
+        var expected = json.readTree("[{\"shortCode\":\"@rank-a\",\"clicks\":4},{\"shortCode\":\"@rank-b\",\"clicks\":4}]");
+        assertEquals(expected,read(send(user.use(range(TOP,first,today)),200)));
+        var limited = read(send(user.use(range(TOP,first,today).param("limit","1")),200));
+        assertEquals(1,limited.size());
+        assertEquals(expected.get(0),limited.get(0));
+        for (String invalid : new String[]{"0","51","text"}) {
+            assertEquals("VALIDATION_FAILED",read(send(user.use(range(TOP,first,today).param("limit",invalid)),400)).required("code").asText());
+        }
+        send(range(TOP,first,today),401);
+        send(user.use(range(TOP,today,first)),400);
     }
 
     @Test void personalTimelineSeparatesOwnershipAndFillsMissingDays() throws Exception {

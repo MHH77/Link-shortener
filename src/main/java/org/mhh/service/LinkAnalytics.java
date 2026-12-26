@@ -43,6 +43,15 @@ public class LinkAnalytics {
     public record RankedLink(String shortCode, long clicks) {}
 
     public List<RankedLink> topLinks(long workspaceId, LocalDate from, LocalDate to, int limit) {
+        return rank("u.workspace_id", workspaceId, from, to, limit);
+    }
+
+    public List<RankedLink> personalTopLinks(UUID ownerId, LocalDate from, LocalDate to, int limit) {
+        return rank("u.owner_id", ownerId, from, to, limit);
+    }
+
+    // The scope column is a fixed identifier from one of the two callers, never request input.
+    private List<RankedLink> rank(String scopeColumn, Object scopeId, LocalDate from, LocalDate to, int limit) {
         validateRange(from, to);
         if (limit < 1 || limit > 50) {
             throw new org.springframework.web.server.ResponseStatusException(
@@ -51,12 +60,12 @@ public class LinkAnalytics {
         return jdbc.query("""
                 select u.short_code, sum(d.clicks) as total
                 from url u join daily_click d on d.link_id = u.id
-                where u.workspace_id = ? and d.click_day between ? and ?
+                where %s = ? and d.click_day between ? and ?
                 group by u.short_code
                 order by total desc, u.short_code asc
                 limit ?
-                """, (row, index) -> new RankedLink(row.getString(1), row.getLong(2)),
-                workspaceId, from, to, limit);
+                """.formatted(scopeColumn), (row, index) -> new RankedLink(row.getString(1), row.getLong(2)),
+                scopeId, from, to, limit);
     }
 
     private static void validateRange(LocalDate from, LocalDate to) {
