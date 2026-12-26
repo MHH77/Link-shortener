@@ -15,6 +15,7 @@ public class LinkAnalytics {
     private final JdbcTemplate jdbc;
 
     public record DailyClicks(LocalDate day, long clicks) {}
+    @io.swagger.v3.oas.annotations.media.Schema(name="DailyClickReport")
     public record Report(LocalDate from, LocalDate to, long totalClicks, List<DailyClicks> days) {}
 
     public Report report(long linkId, LocalDate from, LocalDate to) {

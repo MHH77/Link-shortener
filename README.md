@@ -298,6 +298,8 @@ The click budget remains creation-only for personal links.
 |---|---|---|---|
 | GET | `/links?page=0&size=20` | Bearer | Newest first, size 1–100. Returns `items`, `page`, `size`, `totalElements`, `totalPages`. |
 | GET | `/dashboard/summary` | Bearer | `totalLinks`, `totalClicks`, `activeLinks`, `clicksToday` (UTC) |
+| GET | `/dashboard/analytics/report`, `/dashboard/analytics/top-links` | Bearer | Date-filtered personal click series and ranking; [contract and examples](API.md#personal-date-range-analytics) |
+| GET | `/links/{code}/analytics/report` | Bearer | Period click series, observed visits, estimated unique visitors and top referrers for one owned code |
 | GET | `/links/{code}/analytics` | Bearer | `totalClicks`, `uniqueClicks`, `os`, `devices`, `browsers`, `referrers`, `days` |
 
 Status precedence is `DISABLED` → `BURNED` → `SCHEDULED` → `EXPIRED` → `ACTIVE`. An expired link can still serve its backup. Daily rows cover the last 30 UTC calendar days with activity. Detailed visit records are purged daily at 03:10 UTC after 90 days. Unique counts estimate visitors using a keyed hash of code, IP and User-Agent. Referrers are hostnames or `Direct`, limited to the top 100. Lifetime counters can exceed retained breakdown totals.

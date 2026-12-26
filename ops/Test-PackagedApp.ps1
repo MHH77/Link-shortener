@@ -72,6 +72,38 @@ try {
     if ([int]$redirect.StatusCode -ne 302 -or $redirect.Headers.Location.AbsoluteUri -ne $destination) { throw 'Unexpected redirect.' }
     $details = $client.GetStringAsync("$base/api/v1/urls$path").Result | ConvertFrom-Json
     if ($details.clickCount -ne 1) { throw 'Expected one recorded click.' }
+    # Exercise the bearer-only analytics journey on the disposable instance.
+    function Post-Json($route, $payload) {
+        $content = [Net.Http.StringContent]::new(($payload | ConvertTo-Json), [Text.Encoding]::UTF8, 'application/json')
+        try {
+            $result = $client.PostAsync("$base/api/v1/$route", $content).Result
+            try {
+                if (!$result.IsSuccessStatusCode) { throw "POST $route returned $([int]$result.StatusCode)." }
+                return ($result.Content.ReadAsStringAsync().Result | ConvertFrom-Json)
+            } finally { $result.Dispose() }
+        } finally { $content.Dispose() }
+    }
+    $account = @{email='package@example.org'; password=[guid]::NewGuid().ToString(); displayName='Package check'}
+    $client.DefaultRequestHeaders.Add('X-CSRF-Guard','1')
+    $null = Post-Json 'auth/register' $account
+    $access = Post-Json 'auth/login' @{email=$account.email;password=$account.password}
+    $null = $client.DefaultRequestHeaders.Remove('X-CSRF-Guard')
+    $client.DefaultRequestHeaders.Authorization = [Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$access.accessToken)
+    $personal = Post-Json 'links' @{originalUrl='https://example.org/personal';alias='package-personal'}
+    $client.DefaultRequestHeaders.Authorization = $null
+    $from = [DateTime]::UtcNow.ToString('yyyy-MM-dd')
+    $visit = $client.GetAsync("$base/$($personal.shortCode)").Result
+    try {
+        if ([int]$visit.StatusCode -ne 302 -or $visit.Headers.Location.AbsoluteUri -ne 'https://example.org/personal') { throw 'Personal redirect failed.' }
+    } finally { $visit.Dispose() }
+    $range = "from=$from&to=$([DateTime]::UtcNow.ToString('yyyy-MM-dd'))"
+    $client.DefaultRequestHeaders.Authorization = [Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$access.accessToken)
+    try {
+        $daily = $client.GetStringAsync("$base/api/v1/dashboard/analytics/report?$range").Result | ConvertFrom-Json
+        $rank = $client.GetStringAsync("$base/api/v1/dashboard/analytics/top-links?$range").Result | ConvertFrom-Json
+        $detail = $client.GetStringAsync("$base/api/v1/links/$($personal.shortCode)/analytics/report?$range").Result | ConvertFrom-Json
+        if ($daily.totalClicks -ne 1 -or $rank.shortCode -ne $personal.shortCode -or $rank.clicks -ne 1 -or $detail.clicks.totalClicks -ne 1) { throw 'Personal reports disagree with the counted visit.' }
+    } finally { $client.DefaultRequestHeaders.Authorization = $null }
     if ($Production) {
         if ($link.shortUrl -notlike 'https://short.example/*') { throw 'Unexpected public short URL.' }
         if ([int]$client.GetAsync("$base/actuator/metrics").Result.StatusCode -ne 404) { throw 'Metrics exposed on public port.' }

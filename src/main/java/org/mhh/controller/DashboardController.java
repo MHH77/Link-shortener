@@ -46,6 +46,13 @@ public class DashboardController {
     @GetMapping("/links/{code}/analytics")
     public Dashboard.Report report(@PathVariable String code) { return dashboard.report(code); }
 
+    @Operation(summary="Inspect personal link activity for a selected period", description="Exact daily click buckets and independently recorded visit estimates with up to 100 referrers. Inclusive dates in the last 30 UTC days.")
+    @GetMapping("/links/{code}/analytics/report")
+    public Dashboard.PeriodActivity activity(@PathVariable String code, @RequestParam LocalDate from,
+                                             @RequestParam LocalDate to) {
+        return dashboard.activity(code, from, to);
+    }
+
     @GetMapping(value="/links/{code}/qr.png", produces="image/png")
     public byte[] png(@PathVariable String code) throws Exception {
         return org.mhh.service.LinkQr.png(dashboard.get(code).shortUrl());

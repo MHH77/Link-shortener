@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.*;
 
 @Service
@@ -33,6 +34,9 @@ public class Dashboard {
     public record Summary(long totalLinks, long totalClicks, long activeLinks, long clicksToday) {}
     public record Report(long totalClicks, long uniqueClicks, Map<String,Long> os, Map<String,Long> devices,
                          Map<String,Long> browsers, Map<String,Long> referrers, List<LinkAnalytics.DailyClicks> days) {}
+    public record ReferrerCount(String referrer, long visits) {}
+    public record PeriodActivity(LinkAnalytics.Report clicks, long observedVisits, long estimatedUniqueVisitors,
+                                 List<ReferrerCount> topReferrers) {}
 
     private UUID owner() {
         return UUID.fromString(SecurityContextHolder.getContext().getAuthentication().getName());
@@ -90,6 +94,23 @@ public class Dashboard {
     public LinkAnalytics.Report daily(LocalDate from, LocalDate to) {
         return analytics.personalReport(owner(), from, to);
     }
+
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.SERIALIZABLE)
+    public PeriodActivity activity(String code, LocalDate from, LocalDate to) {
+        long id = require(code).getId();
+        var clicks = analytics.report(id, from, to);
+        var start = from.atStartOfDay().atOffset(ZoneOffset.UTC);
+        var end = to.plusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC);
+        String window = " from click_visit where link_id=? and visited_at>=? and visited_at<?";
+        var totals = db.queryForObject("select count(*), count(distinct visitor_id)" + window,
+                (row, index) -> new VisitTotals(row.getLong(1), row.getLong(2)), id, start, end);
+        var referrers = db.query("select referrer, count(*) as visits" + window
+                        + " group by referrer order by visits desc, referrer asc limit 100",
+                (row, index) -> new ReferrerCount(row.getString(1), row.getLong(2)), id, start, end);
+        return new PeriodActivity(clicks, totals.visits(), totals.unique(), referrers);
+    }
+
+    private record VisitTotals(long visits, long unique) {}
 
     public List<LinkAnalytics.RankedLink> ranking(LocalDate from, LocalDate to, int limit) {
         return analytics.personalTopLinks(owner(), from, to, limit);

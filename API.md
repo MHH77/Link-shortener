@@ -62,6 +62,24 @@ click order then ascending code order for ties. No matches returns `[]`.
 Use the returned order and keep the `@` in aliases. Do not sum a limited
 ranking to populate the chart total; use `dashboard/analytics/report` instead.
 
+`GET /api/v1/links/{code}/analytics/report?from=2026-12-25&to=2026-12-25`
+uses the same dates and credentials. Supply the exact `shortCode` from the ranking.
+Missing, deleted and foreign links return 404 `LINK_NOT_FOUND`, including for ADMIN.
+Example 200 JSON:
+
+```json
+{"clicks":{"from":"2026-12-25","to":"2026-12-25","totalClicks":3,"days":[{"day":"2026-12-25","clicks":3}]},"observedVisits":2,"estimatedUniqueVisitors":1,"topReferrers":[{"referrer":"Direct","visits":2}]}
+```
+
+`clicks` is the exact daily report for this code. The other fields use asynchronous
+visit records timestamped from `from` at 00:00Z up to (excluding) the midnight
+after `to`. Observations can lag, be dropped, or cross midnight separately from
+the click. Do not use these as billing counts. Unique visitors are estimated
+across the entire interval, not summed daily. Referrers are hostnames or `Direct`,
+at most 100, ordered by visits descending then name ascending. No observations:
+two zero counts and `topReferrers: []`. No raw visitor identifiers are returned.
+Use the existing `/links/{code}/analytics` for lifetime/retention-wide detail.
+
 ### Personal edits
 
 `PATCH /api/v1/links/{code}` with application/json and Authorization: Bearer (own
@@ -241,6 +259,12 @@ them separately. Attaching a link delegates editing, deletion and token rotation
 future account owner. Attach only to a trusted directory. Moderation remains platform-only.
 
 ### Legacy key clients
+
+Legacy `PATCH /api/v1/urls/{code}` is disabled by default: even a valid
+management token receives 403 `REGISTRATION_REQUIRED_FOR_PREMIUM_FEATURE`
+unless the operator explicitly enables `app.legacy-token-edits=true`. The
+successful token PATCH examples below assume that opt-in. No switch is needed
+for token analytics, deletion or rotation.
 
 Create a private link directory with `POST /api/v1/workspaces` (no body).
 The 201 response is `{"workspaceKey":"..."}`. Store the key as a secret; there

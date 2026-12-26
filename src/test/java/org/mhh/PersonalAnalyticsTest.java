@@ -49,6 +49,45 @@ class PersonalAnalyticsTest extends AccountFixture {
         send(user.use(range(TOP,today,first)),400);
     }
 
+    @Test void linkActivityClipsVisitWindowAtUtcMidnightAndKeepsExactClicksSeparate() throws Exception {
+        var owner = signup("referral");
+        create(owner,"referral-link");
+        var day = today.minusDays(2);
+        String path = "/api/v1/links/@referral-link/analytics/report";
+        clicks("referral-link",day,5);
+        var midnight = day.atStartOfDay().atOffset(ZoneOffset.UTC);
+        for (int seconds : new int[]{-1,0,86399,86400}) {
+            db.update("""
+                    insert into click_visit select id,?,?, 'Other','Other','Other',? from url where short_code=?
+                    """, midnight.plusSeconds(seconds), new byte[32], seconds == 0 ? "Direct" : "news.example.org", "@referral-link");
+        }
+        var result = read(send(owner.use(range(path,day,day)),200));
+        assertEquals(5,result.required("clicks").required("totalClicks").asInt());
+        assertEquals(2,result.required("observedVisits").asInt());
+        assertEquals(1,result.required("estimatedUniqueVisitors").asInt());
+        assertEquals(json.readTree("[{\"referrer\":\"Direct\",\"visits\":1},{\"referrer\":\"news.example.org\",\"visits\":1}]"),result.required("topReferrers"));
+        var empty = read(send(owner.use(range(path,today,today)),200));
+        assertEquals(0,empty.required("observedVisits").asInt());
+        assertEquals(json.createArrayNode(),empty.required("topReferrers"));
+        send(range(path,day,day),401);
+        send(owner.use(range(path,today,day)),400);
+        assertEquals("LINK_NOT_FOUND",read(send(login("root").use(range(path,day,day)),404)).required("code").asText());
+        send(owner.use(delete("/api/v1/links/@referral-link")),204);
+        assertEquals("LINK_NOT_FOUND",read(send(owner.use(range(path,day,day)),404)).required("code").asText());
+    }
+
+    @Test void periodReportsExposeBearerContractsAndPermitTrustedBrowserReads() throws Exception {
+        var paths = read(send(get("/v3/api-docs"),200)).required("paths");
+        for (String route : new String[]{DAILY,TOP,"/api/v1/links/{code}/analytics/report"}) {
+            var operation = paths.required(route).required("get");
+            assertTrue(operation.at("/security/0/bearer").isArray());
+            assertTrue(operation.required("responses").has("200"));
+        }
+        var preflight = send(options(DAILY).header("Origin","http://localhost:4200")
+                .header("Access-Control-Request-Method","GET").header("Access-Control-Request-Headers","Authorization"),200);
+        assertEquals("http://localhost:4200",preflight.getHeader("Access-Control-Allow-Origin"));
+    }
+
     @Test void personalTimelineSeparatesOwnershipAndFillsMissingDays() throws Exception {
         var owner = signup("timeline");
         var other = signup("timeline-other");
